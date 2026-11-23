@@ -153,7 +153,7 @@ Nicht gespeichert: `umsetzungszeitraum` (berechnet aus Start und Fälligkeit).
 
 ## 3. Nachführung
 
-Das Änderungsprotokoll braucht pro abgeschlossener Nachführung einen **Stand** der Daten. Vorschlag: eigene Tabellen (alternativ je ein JSON-Feld).
+Pro abgeschlossener Nachführung wird ein **Stand** der Daten gespeichert. Er wird in der Liste «Bisherige Nachführungen» schreibgeschützt angezeigt (Personen, Ziele, Massnahmen von damals). Vorschlag: eigene Tabellen (alternativ je ein JSON-Feld).
 
 ### nachfuehrung
 | Feld | Typ | Hinweis |
@@ -161,7 +161,7 @@ Das Änderungsprotokoll braucht pro abgeschlossener Nachführung einen **Stand**
 | id | PK | |
 | planung_id | FK | |
 | datum | DATE | Datum der Durchführung. Grundlage der Fristberechnung |
-| durchgefuehrt_von_id | FK kontakt | optional (Person, nicht im Protokoll angezeigt, aber gespeichert) |
+| durchgefuehrt_von_id | FK kontakt | optional. Wird in der Liste «Bisherige Nachführungen» angezeigt («von …») |
 
 ### nachfuehrung_stand_planung
 | Feld | Typ | Hinweis |
@@ -178,7 +178,7 @@ Das Änderungsprotokoll braucht pro abgeschlossener Nachführung einen **Stand**
 | massnahme_id | FK (ohne Löschkaskade) | auch später gelöschte Massnahmen bleiben referenzierbar bzw. werden als Text festgehalten |
 | status, name, es_nr, beschreibung, handlungsfeld, aktivitaetsbereich, prioritaet, startdatum, faelligkeitsdatum, budget_chf, verantwortlich (Name als Text oder FK), bemerkungen | wie `massnahme` | Stand zum Zeitpunkt der Nachführung |
 
-Daraus wird der Vergleich zur nächsten Nachführung berechnet: geänderte Personen/Ziele, neue/entfernte Massnahmen, neuer Status und geänderte Massnahmenangaben (siehe Business-Rules 4.3).
+Verwendung (siehe Business-Rules 4.3, 4.4): Anzeige des damaligen Stands pro Nachführung, Prüfpflicht in der laufenden Nachführung (Massnahme seit der letzten Nachführung neu oder im Status geändert) und Hinweis «geändert seit … · früheren Stand anzeigen» an einzelnen Feldern. Ein Änderungsvergleich zwischen zwei Nachführungen wird nicht mehr angezeigt (Entscheid Product Owner, 2026-11-23), die Daten würden ihn aber weiterhin erlauben. Die im Prototyp gespeicherte Anzahl geänderter Personen/Ziele (`aenderungen`) wird nicht mehr angezeigt und muss nicht ins Datenmodell.
 
 ### nachfuehrung_entwurf und nachfuehrung_entwurf_massnahme
 Zustand der **laufenden** Prüfung, bis sie abgeschlossen wird.
@@ -230,6 +230,8 @@ Beim Abschluss wird der Entwurf in `nachfuehrung` und die Stand-Tabellen überno
 - `kontakt`: eindeutig (vorname, nachname, organisation).
 - `kontakt` darf nicht gelöscht werden, solange er in `planung`, `epa_beratung` oder `massnahme` referenziert wird. Der Zugriff (`benutzer_zugriff`) wird beim Löschen mit entfernt.
 - `planung` darf nur durch die Rolle Admin und nur im Prozessschritt «Personen» gelöscht werden (serverseitig erzwingen). Dabei werden die zugehörigen Massnahmen mitgelöscht.
+- `planung.typ` (und die Kopie `planung_gemeinde.typ`) ist nach dem Anlegen unveränderlich, auch für Admin (serverseitig erzwingen, z. B. kein UPDATE auf die Spalte).
+- `planung.berater_id` und `epa_beratung.beratungsperson_id` dürfen bei Status «Abschluss» nur durch die Rolle Admin geändert werden (serverseitig erzwingen).
 - Sichtbarkeit: Nicht-Admins sehen nur Planungen, die mindestens eine ihrer freigeschalteten Gemeinden betreffen. Das muss serverseitig erzwungen werden.
 
 ---
@@ -248,6 +250,8 @@ Beim Abschluss wird der Entwurf in `nachfuehrung` und die Stand-Tabellen überno
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-11-23 | Nachführung: Verwendung des gespeicherten Stands angepasst (Anzeige des damaligen Stands statt Änderungsvergleich), `durchgefuehrt_von_id` wird angezeigt, Zähler `aenderungen` nicht nötig (Abschnitt 3). |
+| 2026-11-23 | Einschränkungen ergänzt: `planung.typ` nach dem Anlegen unveränderlich (auch Admin). Beratende Person bei Status «Abschluss» nur durch Admin änderbar (Abschnitt 6). |
 | 2026-11-19 | Tabelle `energietraeger` und Aufzählung «Energieträgertyp» entfernt. |
 | 2026-11-19 | Feld `epa_beratung.foerderabschlussformular` (Stand des Formulars) entfernt (Abschnitt 3). |
 | 2026-11-19 | `epa_beratung.geplanter_start` (DATE) ersetzt durch `geplanter_start_jahr` (JJJJ), nur Admin änderbar (Abschnitt 3). |

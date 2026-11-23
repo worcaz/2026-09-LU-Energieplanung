@@ -1342,6 +1342,19 @@ table.data-table.massnahmen-table.nf-ov-table td{line-height:1.3;}
 .nf-chg-leer{color:var(--gray-500); font-size:12.5px;}
 .nf-chg-id{font-weight:600; color:var(--gray-600);}
 .nf-chg-meta{color:var(--gray-600);}
+/* Stand einer früheren Nachführung (nur lesen) */
+.nf-historie-sub{font-size:12.5px; color:var(--gray-600); margin-top:2px;}
+.nf-stand-hinweis{font-size:12px; color:var(--gray-500); font-style:italic; margin:2px 0 8px;}
+.nf-stand-gruppe{margin-bottom:14px;}
+.nf-stand-gruppe .field-row{padding:4px 0;}
+.nf-stand-liste{list-style:none; padding:0; margin:0;}
+.nf-stand-m{border-top:1px solid var(--gray-100);}
+.nf-stand-m-flach{padding:5px 0 5px 16px;}
+.nf-stand-m > details > summary{padding:5px 0; cursor:pointer; list-style:none; overflow-wrap:anywhere;}
+.nf-stand-m > details > summary::-webkit-details-marker{display:none;}
+.nf-stand-m > details > summary::before{content:'›'; display:inline-block; width:12px; color:var(--gray-500); font-weight:700; transition:transform .15s;}
+.nf-stand-m > details[open] > summary::before{transform:rotate(90deg);}
+.nf-stand-m .nf-lesen{padding-left:12px;}
 
 .nf-chg-lab-breit{width:110px;}
 .nf-chg-pfeil{color:var(--gray-500); padding:0 2px;}

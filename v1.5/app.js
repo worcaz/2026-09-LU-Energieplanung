@@ -969,7 +969,7 @@ function openNeuePlanungDialog() {
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="np-title">
       <h3 id="np-title">Neue Energieplanung</h3>
       <div class="form-field">
-        <label>Planungstyp<span class="req">*</span></label>
+        <label>Planungstyp<span class="req">*</span> <span class="np-hint">(kann nach dem Erfassen nicht mehr geändert werden)</span></label>
         <div class="np-typ">
           <label class="np-radio"><input type="radio" name="np-typ" value="kommunal" checked> Kommunale Energieplanung <span class="np-hint">(genau eine Gemeinde)</span></label>
           <label class="np-radio"><input type="radio" name="np-typ" value="regional"> Regionale Energieplanung <span class="np-hint">(mehrere Gemeinden)</span></label>
@@ -2074,7 +2074,6 @@ function renderNachfuehrungZeitleiste(p, legendeImmerOffen) {
     const d = parseSwissDate(e.datum);
     if (!d) return;
     const tip = 'Nachführung ' + e.datum + (e.von ? ' · ' + e.von : '') +
-      (e.aenderungen !== null && e.aenderungen !== undefined ? ' · ' + (e.aenderungen ? e.aenderungen + ' Personen/Ziele geändert' : 'keine Änderungen an Personen/Zielen') : '') +
       (e.massnahmen ? ' · ' + e.massnahmen + ' Massnahmen' : '');
     h += '<span class="nf-tl-dot is-done" style="left:' + pos(d) + '%" data-tip="' + escapeAttr(tip) + '"></span><span class="nf-tl-lab is-above" style="left:' + pos(d) + '%">' + escapeHtml(e.datum) + '</span>';
   });
@@ -2125,20 +2124,6 @@ function renderNachfuehrungAnleitung() {
     '<li>«Nachführung abschliessen». Die nächste Frist folgt in 4 Jahren (bei verspäteter Nachführung 4 Jahre nach der ursprünglichen Frist).</li></ol></details>';
 }
 
-// Was hat sich seit der letzten Nachführung getan?
-function renderNachfuehrungSeitLetzter(p) {
-  const a = nfAenderungen(p);
-  if (!a) return '';
-  const teile = [];
-  if (a.felder.length) teile.push(a.felder.length + (a.felder.length === 1 ? ' Person/Ziel geändert' : ' Personen/Ziele geändert'));
-  if (a.neu.length) teile.push(a.neu.length + (a.neu.length === 1 ? ' neue Massnahme' : ' neue Massnahmen'));
-  if (a.status.length) teile.push(a.status.length + (a.status.length === 1 ? ' Massnahme mit neuem Status' : ' Massnahmen mit neuem Status'));
-  if (a.entfernt.length) teile.push(a.entfernt.length + (a.entfernt.length === 1 ? ' Massnahme entfernt' : ' Massnahmen entfernt'));
-  const st0 = nfStand(p);
-  if (st0 && st0.stand.details) { const dd = nfDiff(p, nfSnapshot(p), st0.stand); if (dd.geaendert.length) teile.push(dd.geaendert.length + (dd.geaendert.length === 1 ? ' Massnahme mit geänderten Angaben' : ' Massnahmen mit geänderten Angaben')); }
-  return '<div class="nf-seit"><strong>Seit der letzten Nachführung (' + escapeHtml(a.datum) + '):</strong> ' + (teile.length ? teile.map(escapeHtml).join(' · ') : 'keine Änderungen') + '</div>';
-}
-
 // Block (Angaben/Ziele): Ansicht mit «Unverändert bestätigen» / «Ändern», im Ändern-Modus Formular mit Sofort-Speichern
 function renderNachfuehrungBlock(p, art, titel) {
   const ef = p.energieplanungFelder, nf = nfState(p), edit = !!nfEdit()[art];
@@ -2168,69 +2153,48 @@ function renderNachfuehrungBlock(p, art, titel) {
   return '<div class="nf-block"><div class="nf-block-head"><h3 class="subheading">' + titel + '</h3></div>' + body + '</div>';
 }
 
-// Unterschiede zwischen zwei Ständen (neu gegenüber alt): geänderte Personen/Ziele, neue/entfernte Massnahmen, neuer Status
-function nfDiff(p, neu, alt) {
-  const felder = [...NF_FELDER.angaben, ...NF_FELDER.ziele]
-    .filter(f => (neu.felder[f.key] || '') !== (alt.felder[f.key] || ''))
-    .map(f => ({ label: f.label, von: alt.felder[f.key] || '', nach: neu.felder[f.key] || '' }));
-  const name = id => { const m = p.massnahmen.find(x => x.id === id); return (m && m.name) || (neu.namen && neu.namen[id]) || (alt.namen && alt.namen[id]) || ''; };
-  const neue = [], entfernt = [], status = [];
-  Object.keys(neu.massnahmen).forEach(id => {
-    if (!(id in alt.massnahmen)) neue.push({ id, name: name(id), status: neu.massnahmen[id] });
-    else if (alt.massnahmen[id] !== neu.massnahmen[id]) status.push({ id, name: name(id), von: alt.massnahmen[id], nach: neu.massnahmen[id] });
-  });
-  Object.keys(alt.massnahmen).forEach(id => { if (!(id in neu.massnahmen)) entfernt.push({ id, name: name(id) }); });
-  // Weitere Massnahmenfelder (Termine, Budget, Beschreibung, …) – nur vergleichbar, wenn beide Stände Details gespeichert haben
-  const geaendert = [];
-  if (neu.details && alt.details) {
-    Object.keys(neu.details).forEach(id => {
-      if (!alt.details[id]) return;
-      const fl = NF_MASS_FELDER.filter(([k]) => (neu.details[id][k] || '') !== (alt.details[id][k] || ''))
-        .map(([k, label]) => ({ label, von: alt.details[id][k] || '', nach: neu.details[id][k] || '' }));
-      if (fl.length) geaendert.push({ id, name: name(id), felder: fl });
-    });
-  }
-  return { felder, neue, entfernt, status, geaendert, anzahl: felder.length + neue.length + entfernt.length + status.length + geaendert.length };
-}
-function nfDiffHtml(d) {
-  const wert = v => v ? '<span class="nf-chg-wert">' + escapeHtml(v) + '</span>' : '<em class="nf-chg-leer">leer</em>';
-  const mz = (x, rest) => '<li><span class="nf-chg-id">' + escapeHtml(x.id) + '</span> ' + escapeHtml(x.name || '') + (rest || '') + '</li>';
-  let h = '';
-  if (d.felder.length) h += '<div class="nf-chg-gruppe"><div class="nf-chg-titel">Personen und Ziele (' + d.felder.length + ')</div><ul>' + d.felder.map(f => '<li><strong>' + escapeHtml(f.label) + '</strong><div class="nf-chg-zeile"><span class="nf-chg-lab">vorher</span>' + wert(f.von) + '</div><div class="nf-chg-zeile"><span class="nf-chg-lab">neu</span>' + wert(f.nach) + '</div></li>').join('') + '</ul></div>';
-  if (d.neue.length) h += '<div class="nf-chg-gruppe"><div class="nf-chg-titel">Neue Massnahmen (' + d.neue.length + ')</div><ul>' + d.neue.map(x => mz(x, ' <span class="nf-chg-meta">· ' + escapeHtml(x.status) + '</span>')).join('') + '</ul></div>';
-  if (d.status.length) h += '<div class="nf-chg-gruppe"><div class="nf-chg-titel">Neuer Status (' + d.status.length + ')</div><ul>' + d.status.map(x => mz(x, ' <span class="nf-chg-meta">· ' + escapeHtml(x.von) + ' → <strong>' + escapeHtml(x.nach) + '</strong></span>')).join('') + '</ul></div>';
-  if (d.geaendert.length) h += '<div class="nf-chg-gruppe"><div class="nf-chg-titel">Geänderte Massnahmenangaben (' + d.geaendert.length + ')</div><ul>' + d.geaendert.map(x => '<li><span class="nf-chg-id">' + escapeHtml(x.id) + '</span> <strong>' + escapeHtml(x.name || '') + '</strong>' + x.felder.map(f => '<div class="nf-chg-zeile"><span class="nf-chg-lab nf-chg-lab-breit">' + escapeHtml(f.label) + '</span>' + wert(f.von) + '<span class="nf-chg-pfeil">→</span>' + wert(f.nach) + '</div>').join('') + '</li>').join('') + '</ul></div>';
-  if (d.entfernt.length) h += '<div class="nf-chg-gruppe"><div class="nf-chg-titel">Entfernte Massnahmen (' + d.entfernt.length + ')</div><ul>' + d.entfernt.map(x => mz(x)).join('') + '</ul></div>';
-  return h || '<div class="nf-chg-leer">Keine Änderungen.</div>';
+// Stand einer früheren Nachführung (schreibgeschützt): Personen, Ziele und Massnahmen so, wie sie beim Abschluss jener Nachführung waren.
+// Bewusst kein Vergleich mit anderen Ständen (Product Owner: Änderungsübersicht nicht nötig).
+function renderNachfuehrungStand(s) {
+  const personen = NF_FELDER.angaben.map(f => field(f.label, s.felder[f.key] || '-')).join('');
+  const ziele = NF_FELDER.ziele.map(f => fieldStacked(f.label, s.felder[f.key] || '-')).join('');
+  const nr = id => parseInt(String(id).replace(/\D/g, ''), 10) || 0;
+  const ids = Object.keys(s.massnahmen).sort((a, b) => nr(a) - nr(b));
+  const z = (l, v) => '<div class="nf-lesen-item"><span class="nf-lesen-label">' + l + '</span><span>' + escapeHtml(val(v)) + '</span></div>';
+  const breit = (l, v) => v ? '<div class="nf-lesen-item is-wide"><span class="nf-lesen-label">' + l + '</span><span>' + escapeHtml(v) + '</span></div>' : '';
+  const massnahmen = ids.map(id => {
+    const d = (s.details && s.details[id]) || {};
+    const name = (s.namen && s.namen[id]) || d.name || '';
+    const kopf = '<span class="nf-chg-id">' + escapeHtml(id) + '</span> <strong>' + escapeHtml(name) + '</strong> <span class="nf-chg-meta">· ' + escapeHtml(s.massnahmen[id] || '-') + (d.faelligkeitsdatum ? ' · fällig ' + escapeHtml(d.faelligkeitsdatum) : '') + '</span>';
+    if (!s.details || !s.details[id]) return '<li class="nf-stand-m nf-stand-m-flach">' + kopf + '</li>';
+    return '<li class="nf-stand-m"><details><summary>' + kopf + '</summary><div class="nf-lesen">' +
+      breit('Beschreibung', d.beschreibung || '-') +
+      z('ES-Nr.', d.esNr) + z('Handlungsfeld', d.handlungsfeld) + z('Aktivitätsbereich', d.aktivitaetsbereich) +
+      z('Startdatum', d.startdatum) + z('Fälligkeit', d.faelligkeitsdatum) + z('Priorität', d.prioritaet) +
+      z('Budget', d.budget) + z('Verantwortlichkeit', d.verantwortlichkeit) +
+      breit('Bemerkungen', d.bemerkungen) +
+      '</div></details></li>';
+  }).join('');
+  return '<div class="nf-stand">' +
+    '<div class="nf-stand-gruppe"><div class="nf-chg-titel">Verantwortliche Personen</div>' + personen + '</div>' +
+    '<div class="nf-stand-gruppe"><div class="nf-chg-titel">Ziele</div>' + ziele + '</div>' +
+    '<div class="nf-stand-gruppe"><div class="nf-chg-titel">Massnahmen (' + ids.length + ')</div>' +
+      (ids.length ? '<ul class="nf-stand-liste">' + massnahmen + '</ul>' : '<div class="nf-chg-leer">Keine Massnahmen erfasst.</div>') + '</div>' +
+    '</div>';
 }
 function renderNachfuehrungHistorie(p) {
   const hist = nfHistorie(p);
   if (!hist.length) return '';
-  const zeilen = [];
-  // Laufender Stand: Änderungen seit der letzten abgeschlossenen Nachführung (noch nicht nachgeführt)
-  const letzte = hist[0];
-  if (letzte && letzte.stand) {
-    const d = nfDiff(p, nfSnapshot(p), letzte.stand);
-    if (d.anzahl) zeilen.push('<li class="nf-hist-eintrag is-laufend"><details><summary><span class="nf-hist-datum">Seit ' + escapeHtml(letzte.datum) + '</span><span class="nf-hist-meta">noch nicht nachgeführt · ' + d.anzahl + (d.anzahl === 1 ? ' Änderung' : ' Änderungen') + '</span></summary><div class="nf-hist-body">' + nfDiffHtml(d) + '</div></details></li>');
-  }
-  hist.forEach((h, i) => {
-    const alt = hist[i + 1] && hist[i + 1].stand ? hist[i + 1].stand : null;
-    const kopf = '<span class="nf-hist-datum">' + escapeHtml(h.datum) + '</span><span class="nf-hist-meta">';
-    let body, meta = '';
-    if (h.stand && alt) {
-      const d = nfDiff(p, h.stand, alt);
-      meta = ' · ' + d.anzahl + (d.anzahl === 1 ? ' Änderung' : ' Änderungen');
-      body = nfDiffHtml(d);
-    } else if (h.stand) {
-      const nz = NF_FELDER.ziele.filter(f => h.stand.felder[f.key]).length;
-      meta = ' · erste erfasste Nachführung';
-      body = '<div class="nf-chg-leer">Ausgangsstand: ' + Object.keys(h.stand.massnahmen).length + ' Massnahmen, ' + nz + ' von ' + NF_FELDER.ziele.length + ' Zielen erfasst. Es gibt keine frühere Nachführung zum Vergleichen.</div>';
-    } else {
-      body = '<div class="nf-chg-leer">Zu dieser Nachführung sind keine Details gespeichert.</div>';
-    }
-    zeilen.push('<li class="nf-hist-eintrag"><details><summary>' + kopf + meta.replace(/^ · /, '') + '</span></summary><div class="nf-hist-body">' + body + '</div></details></li>');
+  const total = nfErledigt(p);
+  const zeilen = hist.map((h, i) => {
+    const nr = total - i;   // neueste zuerst; der Altdaten-Eintrag (ohne Protokoll) zählt als letzte der alten Nachführungen
+    const meta = [h.von ? 'von ' + h.von : '', h.stand ? Object.keys(h.stand.massnahmen).length + ' Massnahmen' : 'keine Details gespeichert'].filter(Boolean).join(' · ');
+    const kopf = '<span class="nf-hist-datum">' + nr + '. Nachführung · ' + escapeHtml(h.datum) + '</span><span class="nf-hist-meta">' + escapeHtml(meta) + '</span>';
+    const body = h.stand ? '<div class="nf-stand-hinweis">Stand beim Abschluss dieser Nachführung (nur lesen).</div>' + renderNachfuehrungStand(h.stand)
+      : '<div class="nf-chg-leer">Zu dieser Nachführung sind keine Details gespeichert (Altdaten aus der Zeit vor dem Protokoll).</div>';
+    return '<li class="nf-hist-eintrag"><details><summary>' + kopf + '</summary><div class="nf-hist-body">' + body + '</div></details></li>';
   });
-  return '<div class="nf-historie"><div class="nf-historie-titel">Bisherige Nachführungen (' + hist.length + ')</div><ul class="nf-hist-liste">' + zeilen.join('') + '</ul></div>';
+  return '<div class="nf-historie"><div class="nf-historie-titel">Bisherige Nachführungen (' + hist.length + ')</div><div class="nf-historie-sub">Nachführung anwählen, um die damaligen Personen, Ziele und Massnahmen anzuzeigen.</div><ul class="nf-hist-liste">' + zeilen.join('') + '</ul></div>';
 }
 
 // Details einer Massnahme direkt unter der Zeile (ohne den Tab zu verlassen); alle Felder sind änderbar und werden sofort gespeichert
@@ -2482,7 +2446,7 @@ function renderNachfuehrungAktiv(p, ph) {
   return '<div class="nf-aktiv">' +
     renderNachfuehrungStatusAktiv(p, ph) +
     // «Seit der letzten Nachführung» ist interessant, aber nicht wichtig: steht im zugeklappten Verlauf
-    '<details class="nf-verlauf"><summary>Verlauf anzeigen</summary>' + renderNachfuehrungSeitLetzter(p) + renderNachfuehrungZeitleiste(p, true) + renderNachfuehrungHistorie(p) + '</details>' +
+    '<details class="nf-verlauf"><summary>Verlauf anzeigen</summary>' + renderNachfuehrungZeitleiste(p, true) + renderNachfuehrungHistorie(p) + '</details>' +
     '<div class="nf-tiles">' +
       kachel('personen', 'Verantwortliche Personen', offen === 'personen' ? 'Details unten' : escapeHtml(name(ef.verantwortlichkeit)) + '<br>' + escapeHtml(name(ef.beraterEnergieplanung))) +
       kachel('ziele', 'Ziele', offen === 'ziele' ? 'Details unten' : nZiele + ' von ' + NF_FELDER.ziele.length + ' erfasst') +
@@ -2768,7 +2732,7 @@ function renderPlanungDetailsFormContent(p) {
     <div ${pane('epa')}>
     <h3 class="subheading" style="margin-top:0;">EPA Beratung</h3>
     <div class="form-field"><label>Name EPA-Beratung</label><input type="text" id="f-eb-name" value="${escapeAttr(fixDash(eb.name))}"></div>
-    <div class="form-field"><label>Beratungsperson${condReq}</label>${personSelect('f-eb-beratungsperson', eb.beratungsperson, null, true)}</div>
+    <div class="form-field"><label>Beratungsperson${condReq}</label>${beraterFeld(p, 'f-eb-beratungsperson', eb.beratungsperson)}</div>
     <div class="form-field"><label>Geplanter Start EPA-Beratung</label>${geplanterStartInput(eb.geplanterStart)}</div>
     <div class="form-field"><label>Datum Beratungsbeginn${condReq}</label><input type="text" id="f-eb-datum" placeholder="dd.MM.yyyy" value="${escapeAttr(fixDash(eb.datumBeratungsbeginn))}"></div>
     <div class="form-field"><label>Bedarf eines Energierichtplans?${condReq}</label>${yesNoSelect('f-eb-energierichtplan', eb.bedarfEnergierichtplan)}</div>
@@ -2785,7 +2749,7 @@ function renderPlanungDetailsFormContent(p) {
     <h3 class="subheading" style="margin-top:0;">Energieplanung</h3>
     <input type="hidden" id="f-status" value="${escapeAttr(state.planungPendingStatus || p.status)}">
     <div class="form-field"><label>Verantwortlichkeit Gemeinde${kontaktGemeindeInfo()}</label>${personSelect('f-verantwortlichkeit', ef.verantwortlichkeit, p.gemeinde)}</div>
-    <div class="form-field"><label>Berater/in Energieplanung</label>${personSelect('f-berater-energieplanung', ef.beraterEnergieplanung, null, true, KEINE_EXTERNE_BEGLEITUNG)}</div>
+    <div class="form-field"><label>Berater/in Energieplanung</label>${beraterFeld(p, 'f-berater-energieplanung', ef.beraterEnergieplanung, KEINE_EXTERNE_BEGLEITUNG)}</div>
     </div>
 
     <div ${pane('konto')}>
@@ -2900,8 +2864,9 @@ function bindPlanungDetailsForm(p) {
       return;
     }
     clearPlanungFieldErrors();
+    const beraterLock = beraterGesperrt(p);   // vor dem Statuswechsel prüfen: abgeschlossene Beratung → beratende Person nur durch Admin änderbar
     eb.name = document.getElementById('f-eb-name').value || eb.name;
-    eb.beratungsperson = document.getElementById('f-eb-beratungsperson').value || '-';
+    if (!beraterLock) eb.beratungsperson = document.getElementById('f-eb-beratungsperson').value || '-';
     eb.datumBeratungsbeginn = document.getElementById('f-eb-datum').value || '-';
     if (state.role === 'Admin') eb.geplanterStart = document.getElementById('f-eb-geplant').value || '-';   // nur Admin dürfen die Jahresplanung ändern
     eb.bedarfEnergierichtplan = document.getElementById('f-eb-energierichtplan').value;
@@ -2915,7 +2880,7 @@ function bindPlanungDetailsForm(p) {
 
     p.status = document.getElementById('f-status').value;
     ef.verantwortlichkeit = document.getElementById('f-verantwortlichkeit').value || '-';
-    ef.beraterEnergieplanung = document.getElementById('f-berater-energieplanung').value || '-';
+    if (!beraterLock) ef.beraterEnergieplanung = document.getElementById('f-berater-energieplanung').value || '-';
     ef.nettoNullZiel = document.getElementById('f-netto').value || '-';
     ef.energieeffizienzZiel = document.getElementById('f-effizienz').value || '-';
     ef.stromproduktionZiel = document.getElementById('f-strom').value || '-';
@@ -3395,6 +3360,16 @@ function personSelect(id, aktuell, nurGemeinden, nurExtern, keineOption) {
   return '<select id="' + id + '" class="person-select"' + attrs + '>' + keine + platzhalter + neu + extra +
     (gemeinden || nurExtern ? sortiert.map(opt).join('') : '<optgroup label="Gemeinden">' + sortiert.filter(istGemeindeKontakt).map(opt).join('') + '</optgroup>' +
     '<optgroup label="Externe Fachpersonen">' + sortiert.filter(c => !istGemeindeKontakt(c)).map(opt).join('') + '</optgroup>') + '</select>';
+}
+
+// Nach abgeschlossener Beratung (Status «Abschluss») dürfen nur Admin die beratende Person ändern
+// (Tab 1 «Berater/in Energieplanung», Tab 2 «Beratungsperson»). Alle anderen Rollen: schreibgeschützt.
+const BERATER_GESPERRT_HINWEIS = 'Die Beratung ist abgeschlossen. Nur Admin können dieses Feld ändern.';
+function beraterGesperrt(p) { return p.status === 'Abschluss' && state.role !== 'Admin'; }
+function beraterFeld(p, id, aktuell, keineOption) {
+  if (!beraterGesperrt(p)) return personSelect(id, aktuell, null, true, keineOption);
+  const v = aktuell && aktuell !== '-' ? aktuell : '';
+  return `<input type="text" id="${id}" value="${escapeAttr(v)}" placeholder="Keine Angabe" readonly title="${escapeAttr(BERATER_GESPERRT_HINWEIS)}" aria-disabled="true"> <span class="np-hint">${escapeHtml(BERATER_GESPERRT_HINWEIS)}</span>`;
 }
 
 function fixDash(v) { return v === '-' ? '' : v; }

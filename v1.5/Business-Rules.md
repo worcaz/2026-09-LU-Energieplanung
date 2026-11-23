@@ -31,6 +31,7 @@ Formate: Datum `dd.MM.yyyy`. Datumsfelder haben einen **eigenen deutschen Datepi
 
 ### 2.1 Anlegen
 - Typ ist Pflicht: **Kommunal** (genau 1 Gemeinde) oder **Regional** (mindestens 2 Gemeinden).
+- **Typ ist nach dem Erfassen unveränderlich:** Sobald eine EP erfasst ist, kann der Planungstyp von niemandem mehr geändert werden, auch nicht von Admin. Er wird nur im Dialog «Neue Energieplanung» gewählt, dort steht der Hinweis «kann nach dem Erfassen nicht mehr geändert werden». Ein falsch erfasster Typ lässt sich nur korrigieren, indem die EP gelöscht (sofern noch erlaubt, siehe 2.5) und neu erfasst wird.
 - Pro Gemeinde und Typ darf es nur **eine** Energieplanung geben. Existiert für mindestens eine der gewählten Gemeinden bereits eine EP desselben Typs, wird das Anlegen abgelehnt. Die Meldung verlinkt auf die bestehende EP.
 - Eine neue EP startet im Status **Entwurf**. Die ID wird fortlaufend vergeben.
 - Name: `<Typ> <Gemeinde(n)>`, wird beim Anlegen vergeben. Name, Planungstyp und Gemeinde(n) sind im Tab «Personen» nicht mehr bearbeitbar (der Titel der Planung zeigt sie), die Gemeinde(n) auch nicht in der Ansicht.
@@ -73,6 +74,7 @@ Schlägt die Pflichtfeldprüfung einer Aktion fehl, öffnet sich der Tab mit dem
 - **Löschen** einer EP dürfen **nur Admin**. Alle anderen Rollen sehen weder den Löschen-Link noch den Hinweis. Es ist nur im Tab Personen möglich, erfordert eine Bestätigung und ist **nur solange erlaubt, wie die EPA Beratung noch nicht gestartet wurde** (Prozessschritt «Personen»). Sobald die Beratung läuft oder die EP in einem späteren Schritt steht (EPA Beratung, Massnahmen, Gesuch, Nachführung), kann sie nicht mehr gelöscht werden. Der Löschen-Link wird dann durch einen Hinweis ersetzt. Beim erlaubten Löschen werden die vorhandenen Massnahmen mit gelöscht.
 - **Geplanter Start EPA-Beratung:** Das Feld ist nur eine **Jahresplanung** (Auswahl eines Jahres, kein Datum). Nur **Admin** können es bearbeiten, alle anderen Rollen sehen es schreibgeschützt. Bestehende Datumswerte werden auf das Jahr gekürzt angezeigt. **Annahme (Offene Frage):** Ein geplanter Start gilt als überfällig, sobald das Jahr vorbei ist (ab 1. Januar des Folgejahrs). In den Dummy-Daten ist das Jahr bei jeder Planung gesetzt. Offen ist, ob es ein Pflichtfeld sein soll (beim Anlegen oder ab einem Status), heute ist es keines.
 - **Inhalt des Tabs «Personen»:** Verantwortlichkeit Gemeinde und Berater/in Energieplanung (mit Hinweis-Icon, siehe 4.4). Name, Planungstyp und Gemeinde(n) werden hier nicht mehr angezeigt oder bearbeitet.
+- **Beratende Person nach abgeschlossener Beratung:** Ist die Beratung abgeschlossen (Status «Abschluss», Meilenstein «Beratung abgeschlossen»), dürfen **nur Admin** die beratende Person ändern. Das betrifft **Tab 1 «Personen»** (Berater/in Energieplanung) und **Tab 2 «EPA Beratung»** (Beratungsperson). Alle anderen Rollen sehen die Felder im Bearbeiten-Modus schreibgeschützt mit dem Hinweis «Die Beratung ist abgeschlossen. Nur Admin können dieses Feld ändern.»; beim Speichern bleibt der bisherige Wert erhalten. Vor dem Abschluss gilt keine Einschränkung. **Offene Frage:** Im Tab «Nachführung» (Verantwortliche Personen, 4.4) kann Berater/in Energieplanung weiterhin von allen Rollen mit Zugriff geändert werden. Soll die Sperre auch dort gelten?
 
 ### 2.6 Gesuch und Kontrolle
 - Kontoinformationen: Kontoinhaber/in, Adresse, IBAN (Pflicht, siehe 2.3), Bankname (optional). Das Konto lautet immer auf die Gemeinde.
@@ -193,20 +195,22 @@ Solange die Beratung noch nicht abgeschlossen ist, zeigt der Tab Nachführung nu
 
 Wenn gerade nichts zu tun ist (Phase «ruhend» oder «keine»), zeigt der Tab Nachführung:
 - eine **Statuszeile** («Alles in Ordnung · Nächste Nachführung am …» mit Rest-Zeit, letzter Nachführung und dem Knopf «Vorzeitig nachführen»). Bei «keine»: «Keine weitere Nachführung erforderlich»,
-- den **Verlauf zugeklappt** («Verlauf anzeigen»). Darin stehen die Zeitleiste und die Liste der **bisherigen Nachführungen** mit vollständigem Änderungsprotokoll (siehe unten). Das gilt für alle Phasen,
+- den **Verlauf zugeklappt** («Verlauf anzeigen»). Darin stehen die Zeitleiste und die Liste der **bisherigen Nachführungen**, in der man den damaligen Stand jeder Nachführung ansehen kann (siehe unten). Das gilt für alle Phasen,
 - eine **schreibgeschützte Übersicht als drei Kacheln**: Verantwortliche Personen (Namen), Ziele (Anzahl erfasst), Massnahmen (Anzahl, abgeschlossen, überfällig). Ein Klick öffnet genau einen Bereich darunter. Bei den Massnahmen sind standardmässig nur die nicht abgeschlossenen sichtbar («Alle anzeigen»), ein Klick auf eine Zeile klappt die Details auf und markiert die Massnahme auf der Karte,
 
 Bearbeiten und Bestätigen ist erst in der Phase «offen»/«fällig» oder bei einer vorzeitigen Nachführung möglich.
 
-**Änderungsprotokoll («Bisherige Nachführungen»):** Jede abgeschlossene Nachführung speichert den **Stand** (Verantwortliche Personen, Ziele sowie Status und alle Angaben jeder Massnahme: Name, ES-Nr., Beschreibung, Handlungsfeld, Aktivitätsbereich, Priorität, Start, Fälligkeit, Budget, Verantwortlichkeit, Bemerkungen). Die Liste zeigt pro Nachführung Datum und Anzahl der Änderungen (ohne Namen der Person); per Klick klappen die Details auf, und zwar der Vergleich mit der **vorherigen** Nachführung:
-- Personen und Ziele: Bezeichnung mit «vorher» und «neu»,
-- neue Massnahmen (mit Status), Massnahmen mit neuem Status (alt → neu), entfernte Massnahmen,
-- **geänderte Massnahmenangaben**: je Massnahme die geänderten Felder (z. B. Fälligkeit, Budget, Beschreibung) mit altem und neuem Wert.
+**Frühere Nachführungen ansehen («Bisherige Nachführungen»):** Jede abgeschlossene Nachführung speichert den **Stand** (Verantwortliche Personen, Ziele sowie Status und alle Angaben jeder Massnahme: Name, ES-Nr., Beschreibung, Handlungsfeld, Aktivitätsbereich, Priorität, Start, Fälligkeit, Budget, Verantwortlichkeit, Bemerkungen). Die Liste zeigt, neueste zuerst, pro Nachführung die Nummer («3. Nachführung»), das Datum, die Person, die sie abgeschlossen hat, und die Anzahl Massnahmen. Wählt man eine Nachführung an, klappt ihr **damaliger Stand** auf (nur lesen):
+- Verantwortliche Personen (Kontakt Gemeinde, Berater/in Energieplanung),
+- Ziele (Netto-null, Energieeffizienz, Stromproduktion),
+- Massnahmen, wie sie damals erfasst waren, nach ID sortiert, mit Status und Fälligkeit. Ein Klick auf eine Massnahme zeigt ihre damaligen Angaben. Damals vorhandene, später gelöschte Massnahmen erscheinen ebenfalls.
 
-Zuoberst steht, sofern es Änderungen gibt, der laufende Stand «Seit <Datum der letzten Nachführung>, noch nicht nachgeführt» mit den bisherigen Änderungen. Bei der ersten Nachführung gibt es keinen Vergleich, es steht nur der Ausgangsstand. Bei Altdaten ohne gespeicherten Stand («Details nicht gespeichert») fehlt das Protokoll. Der Umsetzungszeitraum wird nicht einzeln protokolliert, weil er sich aus Start und Fälligkeit berechnet. Bei Nachführungen, die vor der Einführung der Massnahmenangaben im Stand gespeichert wurden, fehlt der Vergleich der Massnahmenangaben.
+**Kein Änderungsvergleich (Entscheid Product Owner, 2026-11-23):** Es wird bewusst **nicht** angezeigt, was sich zwischen zwei Nachführungen geändert hat (kein «vorher/neu», keine Liste neuer oder entfernter Massnahmen, keine Anzahl Änderungen, auch nicht in der Zeitleiste und nicht als Zusammenfassung «Seit der letzten Nachführung»). Man sieht nur den jeweiligen Stand. Der dezente Hinweis «geändert seit … · früheren Stand anzeigen» an einzelnen Feldern beim Bearbeiten bleibt bestehen (4.4).
+
+Bei Altdaten ohne gespeicherten Stand steht «Zu dieser Nachführung sind keine Details gespeichert». Bei Ständen, die ohne Massnahmenangaben gespeichert wurden, sind die Massnahmen nur mit ID, Name und Status sichtbar. Der Umsetzungszeitraum wird nicht gespeichert, weil er sich aus Start und Fälligkeit berechnet.
 
 **Aktive Nachführung (Phase «offen», «fällig» oder vorzeitig gestartet):** gleiches Layout wie oben, aber zum Bearbeiten:
-- Statuszeile: «Nachführung fällig seit …» (Warnfarbe), «Nachführung fällig am …» oder «Vorzeitige Nachführung» (mit Knopf «Vorzeitige Nachführung abbrechen»). Der Verlauf ist zugeklappt. Im aufgeklappten Verlauf steht auch «Seit der letzten Nachführung …» (Zusammenfassung der Änderungen), weil die Information interessant, aber nicht wichtig ist.
+- Statuszeile: «Nachführung fällig seit …» (Warnfarbe), «Nachführung fällig am …» oder «Vorzeitige Nachführung» (mit Knopf «Vorzeitige Nachführung abbrechen»). Der Verlauf ist zugeklappt (Zeitleiste und bisherige Nachführungen wie oben, ohne Zusammenfassung der Änderungen).
 - Drei Kacheln mit **Bestätigungsstand** («✓ Bestätigt» bzw. «Zu prüfen»): Verantwortliche Personen, Ziele, Massnahmen (x von y bestätigt, überfällige in Rot). Darunter ist immer genau ein Bereich offen. Vorbelegt ist der erste noch nicht bestätigte Bereich. Nach dem Bestätigen eines Bereichs springt die Auswahl automatisch zum nächsten offenen. Ein Klick auf die offene Kachel schliesst sie.
 - Die Regeln zum Prüfen und Bestätigen sowie zum Abschliessen bleiben wie in 4.4. «Nachführung abschliessen» (Fusszeile) ist erst aktiv, wenn alle drei Bereiche bestätigt sind.
 
@@ -216,7 +220,7 @@ Zuoberst steht, sofern es Änderungen gibt, der laufende Stand «Seit <Datum der
 - Beim Bestätigen werden die Angaben geprüft wie im Massnahmenformular: Pflichtfelder (Name, Beschreibung, Massnahme aus EPA, Handlungsfeld, Aktivitätsbereich, Start, Fälligkeit, Budget), gültige Daten, Fälligkeit nach dem Start, Budget als ganze Zahl. Fehler werden am Feld angezeigt, und die Massnahme bleibt offen.
 - **Fälligkeit in der Vergangenheit:** Liegt sie vor heute und ist der Status nicht «Abschluss», zeigt die Karte eine rote Warnung, und die Massnahme kann nicht bestätigt werden. Der Benutzer muss das Datum anpassen oder den Status auf «Abschluss» setzen. Das gilt lückenlos: Eine Massnahme zählt nur dann als bestätigt, solange ihre Fälligkeit nicht in der Vergangenheit liegt. Wird eine bestätigte Massnahme später überfällig oder ihr Datum in die Vergangenheit geändert, ist sie wieder «zu prüfen» und «Nachführung abschliessen» bleibt gesperrt. Entsprechend gilt für Dummydaten: Nicht abgeschlossene Massnahmen einer bereits nachgeführten Planung haben nie eine Fälligkeit vor dem Datum der letzten Nachführung.
 - Änderungen werden sofort gespeichert. Jede Änderung setzt die Massnahme wieder auf «noch nicht bestätigt».
-- **Neue Massnahmen** können direkt in der Nachführung erfasst werden («Neue Massnahme» über der Liste), ohne den Tab zu verlassen. Es erscheint eine leere Prüfkarte (Status «Geplant»). Alle Pflichtangaben wie im Massnahmenformular müssen ausgefüllt und die Massnahme bestätigt werden, sonst lässt sich die Nachführung nicht abschliessen. Eine in dieser Nachführung erfasste Massnahme kann bis zum Abschluss wieder verworfen (gelöscht) werden. Sie erscheint im Änderungsprotokoll als «Neue Massnahme».
+- **Neue Massnahmen** können direkt in der Nachführung erfasst werden («Neue Massnahme» über der Liste), ohne den Tab zu verlassen. Es erscheint eine leere Prüfkarte (Status «Geplant»). Alle Pflichtangaben wie im Massnahmenformular müssen ausgefüllt und die Massnahme bestätigt werden, sonst lässt sich die Nachführung nicht abschliessen. Eine in dieser Nachführung erfasste Massnahme kann bis zum Abschluss wieder verworfen (gelöscht) werden. Nach dem Abschluss ist sie Teil des gespeicherten Stands dieser Nachführung.
 - Beendete (abgeschlossene oder verworfene), unveränderte Massnahmen müssen nicht bestätigt werden (in der Liste mit «–» markiert, nur über «Alle anzeigen» sichtbar; in den Kacheln als «beendet» gezählt). Eine Änderung macht sie wieder prüfpflichtig.
 - «Nachführung abschliessen» wird erst aktiv, wenn alle zu prüfenden Massnahmen so bestätigt sind (zusätzlich zu Personen und Zielen).
 
@@ -236,13 +240,13 @@ Zu prüfen sind Massnahmen, die (a) noch nicht abgeschlossen sind, (b) seit der 
 
 Änderungen an Verantwortlichen Personen, Zielen und Massnahmen werden **sofort gespeichert**. Eine Änderung an einer Massnahme bestätigt sie **nicht**, sie setzt sie auf «noch nicht bestätigt». Hat sich ein Wert seit der letzten Nachführung geändert, erscheint darunter nur ein dezenter Hinweis «geändert seit <Datum> · früheren Stand anzeigen». Der frühere Wert (durchgestrichen) ist erst nach einem Klick sichtbar. Eine Person unter «Verantwortliche Personen», die nicht mehr in den Kontakten existiert, wird mit Warnung markiert.
 
-Beim Abschluss wird ein Protokolleintrag geschrieben: Datum, Benutzer, Anzahl geänderter Personen/Ziele, Anzahl Massnahmen, Momentaufnahme des Stands (Grundlage für «Seit der letzten Nachführung»). Danach beginnt ein neuer, ungeprüfter Zyklus und die nächste Frist wird nach 4.2 berechnet.
+Beim Abschluss wird ein Protokolleintrag geschrieben: Datum, Benutzer, Anzahl Massnahmen, Momentaufnahme des Stands (Grundlage für die Ansicht früherer Nachführungen, für die Prüfpflicht «neu oder im Status geändert» und für den Hinweis «geändert seit …»). Die Anzahl geänderter Personen/Ziele wird weiterhin gespeichert, aber nicht mehr angezeigt. Danach beginnt ein neuer, ungeprüfter Zyklus und die nächste Frist wird nach 4.2 berechnet.
 
 **Berater/in Energieplanung:** Statt einer externen Fachperson kann der Wert **«Aktuell keine externe Begleitung»** gewählt werden. Er steht zuoberst in der Auswahl und ist hervorgehoben. Das gilt überall, wo dieses Feld bearbeitet wird (Nachführung und Personen). Der Wert wird nicht als «Person nicht mehr in den Kontakten» gewarnt und gibt keinen Zugriff (Abschnitt 6). Sobald dieses Auswahlfeld den Sonderwert anbietet, kann man es nicht mehr auf «leer» zurücksetzen. Man wählt eine Person oder «Aktuell keine externe Begleitung». Das Feld «Kontakt Gemeinde» ist das Feld «Verantwortlichkeit Gemeinde» der Personen, nur in der Nachführung anders beschriftet. **Hinweis-Icon (i):** Neben «Verantwortlichkeit Gemeinde» bzw. «Kontakt Gemeinde» (Tab Personen, Ansicht und Formular, sowie Nachführung) steht ein Icon mit dem Text «Neue User bei uwe / Clara Bucher bestellen.» (Hover oder Fokus). Es erklärt, wie eine Person erhalten wird, die in der Auswahl fehlt.
 
 **Nachführung wird nicht abgeschlossen (vom Fachbereich geklärt, 2026-11-19):** Es gibt keinen Abbruch mit Zurücksetzen. Änderungen und Bestätigungen bleiben auch ohne Abschluss gespeichert und sind für alle sichtbar.
 - Änderungen an Personen, Zielen und Massnahmen sind sofort gespeichert und im Datenbestand (Massnahmenliste, Reports, Exporte) sichtbar. Es gibt keinen Entwurf, der erst beim Abschluss übernommen wird.
-- Die Nachführung bleibt offen («fällig seit …»), die Frist läuft weiter. Ein Protokolleintrag und eine Momentaufnahme entstehen erst bei «Nachführung abschliessen». «Seit der letzten Nachführung» vergleicht weiter mit dem Stand der letzten abgeschlossenen Nachführung.
+- Die Nachführung bleibt offen («fällig seit …»), die Frist läuft weiter. Ein Protokolleintrag und eine Momentaufnahme entstehen erst bei «Nachführung abschliessen». Die Prüfpflicht und der Hinweis «geändert seit …» beziehen sich weiter auf den Stand der letzten abgeschlossenen Nachführung.
 - «Vorzeitige Nachführung abbrechen» schliesst nur die Ansicht. Änderungen und Bestätigungen bleiben erhalten und sind beim erneuten Start einer vorzeitigen Nachführung wieder da.
 - **Hinweis «in Bearbeitung»:** Sobald in einer laufenden Nachführung etwas geändert oder bestätigt wurde, steht im Tab Nachführung in der Statuszeile «In Bearbeitung seit <Datum> (begonnen von <Person>)». Der Hinweis verschwindet beim Abschluss. In der Liste der Energieplanungen zeigt das Badge in der Spalte «Status» einen blauen Punkt (siehe 7).
 - **Parallele Bearbeitung** ist erlaubt, es gibt **keine Sperre**. Hat zuletzt eine andere Person als die angemeldete daran gearbeitet, erscheint im Tab der Hinweis «<Person> hat zuletzt am <Datum> daran gearbeitet». Bei exakt gleichzeitigem Speichern gilt der zuletzt gespeicherte Wert (Annahme, im Prototyp nicht prüfbar).
@@ -278,7 +282,7 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 
 | Rolle | Sieht | Besonderheiten |
 |---|---|---|
-| **Admin** (Kanton) | alle Energieplanungen | Tab «Kontrolle», Tab «Zugriffsverwaltung» |
+| **Admin** (Kanton) | alle Energieplanungen | Tab «Kontrolle», Tab «Zugriffsverwaltung», Energieplanung löschen (2.5), geplanter Start EPA-Beratung (2.5), beratende Person nach abgeschlossener Beratung ändern (2.5) |
 | **Energieberater/in** | Energieplanungen der ihr freigeschalteten Gemeinden | kein Kontrolle-, kein Zugriffsverwaltung-Tab |
 | **Gemeinde** | Energieplanung der eigenen Gemeinde(n) | wie Energieberater/in |
 | *(keine Rolle)* = Kein Zugriff | nichts | Person kann sich nicht anmelden bzw. sieht keine EP |
@@ -327,12 +331,16 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 7. Geografische Markierungen der Massnahmen sind nur lesbar, es gibt keinen Editor.
 8. Parallele Bearbeitung der Nachführung: nur Hinweis auf die zuletzt bearbeitende Person, keine Konflikterkennung. Produktiv klären, wie bei exakt gleichzeitigem Speichern vorzugehen ist (4.4).
 9. Geplanter Start der EPA-Beratung (nur Jahr): ob Pflichtfeld und ab wann «überfällig» gilt, fachlich bestätigen (2.5).
+10. Sperre der beratenden Person nach abgeschlossener Beratung gilt in Tab 1 und 2, nicht im Tab Nachführung. Klären, ob sie auch dort gelten soll (2.5, 4.4).
 
 ---
 
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-11-23 | Bisherige Nachführungen: Statt des Änderungsvergleichs wird pro Nachführung der damalige Stand (Personen, Ziele, Massnahmen) angezeigt. Zusammenfassung «Seit der letzten Nachführung» und Änderungszahlen (Liste, Zeitleiste) entfernt, Entscheid Product Owner (Abschnitte 4.3, 4.4). |
+| 2026-11-23 | Planungstyp ist nach dem Erfassen unveränderlich (auch für Admin), Hinweis im Dialog «Neue Energieplanung» (Abschnitt 2.1). |
+| 2026-11-23 | Nach abgeschlossener Beratung dürfen nur Admin die beratende Person ändern (Tab Personen: Berater/in Energieplanung, Tab EPA Beratung: Beratungsperson). Löschen einer EP nur durch Admin in der Rollentabelle ergänzt. Offener Punkt Nr. 10 (Abschnitte 2.5, 6, 9). |
 | 2026-11-19 | Beträge in CHF (Budget, Auszahlungsbetrag): automatischer Tausendertrenner bei der Eingabe, als Nice-to-have gekennzeichnet (Abschnitt 1, Formate). |
 | 2026-11-19 | Liste: Spalte «Nächster Schritt» entfernt (auch aus der Sortierung). «In Bearbeitung» wird als blauer Punkt am Status-Badge gezeigt (Abschnitte 4.4, 7). |
 | 2026-11-19 | «In Bearbeitung» wird nur im Tab Nachführung angezeigt (Statuszeile), nicht in der Liste der Energieplanungen (Abschnitte 4.4, 7). |
