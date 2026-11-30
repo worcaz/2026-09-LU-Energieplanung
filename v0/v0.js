@@ -207,7 +207,7 @@
   var icon = document.querySelector(".geo-app-header i.th.icon");
   var btn = icon && icon.closest("button");
   if (!btn) return;
-  var VERSIONS = [["v0", "index.html"], ["v1", "../index.html"], ["v1.5", "../v1.5/index.html"], ["v2", "../v2/index.html"]];
+  var VERSIONS = [["v0", "index.html"], ["v1", "../v1.html"], ["v1.5", "../v1.5/index.html"], ["v2", "../v2/index.html"]];
   var menu = document.createElement("div");
   menu.className = "v0-version-menu"; menu.hidden = true; menu.setAttribute("role", "menu");
   menu.innerHTML = '<div class="v0-version-title">Version wählen</div>' + VERSIONS.map(function (v) {
