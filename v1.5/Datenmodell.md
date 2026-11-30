@@ -1,6 +1,6 @@
 # Energieplanung Kanton Luzern – Datenmodell (Vorschlag, Version 1.5)
 
-Stand: 2026-11-12 · Abgeleitet aus dem Prototyp `v1.5/` (Frontend mit Mock-Daten). Das ist ein **Vorschlag für eine relationale Datenbank**, kein bestehendes Schema.
+Stand: 2026-11-30 · Abgeleitet aus dem Prototyp `v1.5/` (Frontend mit Mock-Daten). Das ist ein **Vorschlag für eine relationale Datenbank**, kein bestehendes Schema.
 
 Die fachlichen Regeln stehen in [Business-Rules.md](Business-Rules.md). Dieses Dokument beschreibt, welche Daten dafür gespeichert werden müssen und wie sie zusammenhängen.
 
@@ -17,9 +17,10 @@ erDiagram
   PLANUNG ||--o| EPA_BERATUNG : hat
   PLANUNG ||--o| FOERDERGESUCH : hat
   PLANUNG ||--o{ MASSNAHME : enthält
+  PLANUNG ||--o{ PLANUNG_BEREICH_AENDERUNG : "zuletzt geändert"
   PLANUNG ||--o{ NACHFUEHRUNG : "wurde nachgeführt"
   PLANUNG ||--o| NACHFUEHRUNG_ENTWURF : "laufende Prüfung"
-  MASSNAHME ||--o| MASSNAHME_GEOMETRIE : "liegt bei"
+  MASSNAHME ||--o{ MASSNAHME_GEOMETRIE : "liegt bei"
   KONTAKT ||--o{ PLANUNG : "Kontakt Gemeinde / Berater/in"
   KONTAKT ||--o{ MASSNAHME : verantwortet
   KONTAKT ||--o| BENUTZER_ZUGRIFF : "hat Zugriff"
@@ -96,6 +97,17 @@ Nicht gespeichert: `jahr` (ergibt sich aus Beratungsbeginn bzw. geplantem Startj
 
 **Eindeutig (gemeinde_id, typ):** Pro Gemeinde nur eine Energieplanung je Typ. Kommunal genau 1 Gemeinde, regional mindestens 2.
 
+### planung_bereich_aenderung
+Datum der letzten Änderung je Tab, Anzeige «Zuletzt geändert» (Business-Rules 2.5).
+
+| Feld | Typ | Hinweis |
+|---|---|---|
+| planung_id | PK/FK | |
+| bereich | PK, Enum | `personen`, `epa_beratung`, `massnahmen`, `gesuch`, `kontrolle` |
+| geaendert_am | DATE | keine Zeile = noch keine Änderung |
+
+Nur bei tatsächlicher Wertänderung setzen, serverseitig und in derselben Transaktion. Auch das Löschen einer Massnahme zählt, deshalb lässt sich der Wert nicht allein aus Zeitstempeln der Datensätze berechnen. Im Prototyp: Objekt `planung.geaendert` (Schlüssel `grunddaten`, `epa`, `massnahmen`, `konto`, `kontrolle`).
+
 ### epa_beratung
 | Feld | Typ | Hinweis |
 |---|---|---|
@@ -142,12 +154,25 @@ Nicht gespeichert: `jahr` (ergibt sich aus Beratungsbeginn bzw. geplantem Startj
 Nicht gespeichert: `umsetzungszeitraum` (berechnet aus Start und Fälligkeit).
 
 ### massnahme_geometrie
+Eine Zeile je Objekt. Eine Massnahme kann Punkte, Linien und Flächen kombiniert haben (Business-Rules 3.1a).
+
 | Feld | Typ | Hinweis |
 |---|---|---|
+| id | PK | |
+| massnahme_id | FK | 1:n |
+| art | Enum | Punkt, Linie, Fläche. «Kurve» nur für Altdaten (wird wie eine Linie bearbeitet) |
+| geometrie | Geometrie | GeoJSON: Point, LineString oder Polygon (nicht selbstschneidend) |
+| gemeinde_id | FK | Gemeinde, in der das Objekt liegt (beim Speichern bestimmt) |
+
+Keine Zeile = keine Markierung. Wird mit «Geodaten speichern» im Geodaten-Editor ersetzt, bei einer neuen Massnahme beim ersten Speichern. Im Prototyp: ein Objekt `geometrie` je Massnahme mit `art` (bei mehreren Arten «Gemischt» und einer GeometryCollection) und einer Gemeinde (Lage des ersten Objekts).
+
+---|---|---|
 | massnahme_id | PK/FK | 1:0..1 |
-| art | Enum | Punkt, Linie, Kurve, Fläche |
-| geometrie | Geometrie | GeoJSON |
-| gemeinde_id | FK | Gemeinde, in der die Massnahme liegt |
+| art | Enum | Punkt, Linie, Kurve, Fläche. Neu erfasst werden nur Punkt, Linie, Fläche; «Kurve» bleibt für Altdaten |
+| geometrie | Geometrie | GeoJSON, eine Art pro Massnahme: Point/MultiPoint, LineString/MultiLineString oder Polygon/MultiPolygon (nicht selbstschneidend) |
+| gemeinde_id | FK | Gemeinde, in der das erste Objekt liegt (beim Speichern bestimmt) |
+
+Keine Zeile = keine Markierung. Wird beim Speichern der Massnahme geschrieben (Business-Rules 3.1a).
 
 ---
 
@@ -205,6 +230,7 @@ Beim Abschluss wird der Entwurf in `nachfuehrung` und die Stand-Tabellen überno
 | Priorität | Hoch, Mittel, Tief |
 | Planungstyp | kommunal, regional |
 | Rolle | Admin, Energieberater/in, Gemeinde |
+| Bereich (Änderungsdatum) | personen, epa_beratung, massnahmen, gesuch, kontrolle |
 
 ---
 
@@ -231,8 +257,8 @@ Beim Abschluss wird der Entwurf in `nachfuehrung` und die Stand-Tabellen überno
 - `kontakt` darf nicht gelöscht werden, solange er in `planung`, `epa_beratung` oder `massnahme` referenziert wird. Der Zugriff (`benutzer_zugriff`) wird beim Löschen mit entfernt.
 - `planung` darf nur durch die Rolle Admin und nur im Prozessschritt «Personen» gelöscht werden (serverseitig erzwingen). Dabei werden die zugehörigen Massnahmen mitgelöscht.
 - `planung.typ` (und die Kopie `planung_gemeinde.typ`) ist nach dem Anlegen unveränderlich, auch für Admin (serverseitig erzwingen, z. B. kein UPDATE auf die Spalte).
-- `planung.berater_id` und `epa_beratung.beratungsperson_id` dürfen bei Status «Abschluss» nur durch die Rolle Admin geändert werden (serverseitig erzwingen).
-- Sichtbarkeit: Nicht-Admins sehen nur Planungen, die mindestens eine ihrer freigeschalteten Gemeinden betreffen. Das muss serverseitig erzwungen werden.
+- Bei Status «Abschluss» dürfen die Daten der Tabs 1–4 (`planung`, `epa_beratung`, `foerdergesuch`, `massnahme`, `massnahme_geometrie`) nur durch die Rolle Admin geändert, angelegt oder gelöscht werden. Ausnahme: Änderungen im Rahmen der Nachführung an Verantwortlichen Personen, Zielen und Massnahmen. Serverseitig erzwingen, die Schnittstelle muss den Weg über die Nachführung unterscheiden können.
+- Sichtbarkeit: Nicht-Admins sehen nur Planungen, die mindestens eine ihrer freigeschalteten Gemeinden betreffen. Das gilt auch für `massnahme_geometrie`. Serverseitig erzwingen, auch im Geodienst. Kantonale Fachlayer sind davon ausgenommen.
 
 ---
 
@@ -250,6 +276,9 @@ Beim Abschluss wird der Entwurf in `nachfuehrung` und die Stand-Tabellen überno
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-11-30 | Einschränkung Sichtbarkeit gilt auch für `massnahme_geometrie`, nicht für kantonale Fachlayer (Abschnitt 6). |
+| 2026-11-30 | `massnahme_geometrie`: eine Zeile je Objekt (1:n), Punkte, Linien und Flächen pro Massnahme kombinierbar, «Kurve» nur noch Altdaten, `gemeinde_id` je Objekt (Abschnitte 1, 2). |
+| 2026-11-30 | Neue Tabelle `planung_bereich_aenderung` («Zuletzt geändert» je Tab). Schreibschutz bei Status «Abschluss» auf alle Daten der Tabs 1–4 ausgeweitet (Abschnitte 1, 2, 4, 6). |
 | 2026-11-23 | Nachführung: Verwendung des gespeicherten Stands angepasst (Anzeige des damaligen Stands statt Änderungsvergleich), `durchgefuehrt_von_id` wird angezeigt, Zähler `aenderungen` nicht nötig (Abschnitt 3). |
 | 2026-11-23 | Einschränkungen ergänzt: `planung.typ` nach dem Anlegen unveränderlich (auch Admin). Beratende Person bei Status «Abschluss» nur durch Admin änderbar (Abschnitt 6). |
 | 2026-11-19 | Tabelle `energietraeger` und Aufzählung «Energieträgertyp» entfernt. |

@@ -683,6 +683,7 @@ function wechsleBenutzer(id) {
   if (state.tab === 'zugriff' && pe.role !== 'Admin') state.tab = 'planungen';
   setActiveTabButton(state.tab);
   render();
+  karteFachlayerBerechtigungNeu();
 }
 
 $avatarBtn.addEventListener('click', e => {
@@ -1156,12 +1157,12 @@ function renderPlanungList() {
 }
 
 /* ---------------------- STEPPER ---------------------- */
-function renderStepper(steps, id) {
+function renderStepper(steps, id, nurLesen) {
   // steps: [{label, sub, state: 'done'|'current'|'upcoming'}]
-  return `<div class="stepper"${id ? ` id="${id}"` : ''}>
+  return `<div class="stepper${nurLesen ? ' is-readonly' : ''}"${id ? ` id="${id}"` : ''}>
     ${steps.map((s, i) => `
       ${i > 0 ? `<div class="step-line ${steps[i - 1].state === 'done' ? 'done' : ''}"></div>` : ''}
-      <div class="step ${s.state}" data-step-label="${escapeAttr(s.label)}" title="Status auf „${s.label}“ setzen">
+      <div class="step ${s.state}" data-step-label="${escapeAttr(s.label)}"${nurLesen ? '' : ` title="Status auf „${s.label}“ setzen"`}>
         <div class="step-circle">${s.state === 'done' ? checkSvg() : ''}</div>
         <div class="step-label">${s.label}</div>
         <div class="step-sub">${s.sub}</div>
@@ -1505,16 +1506,25 @@ function nachfuehrungUmleiten(p) {
   renderPlanungDetail();
 }
 function renderProzessTabs(p) {
-  return PROZESS_TABS.map((t, i) => {
+  // In der Nachführung (Status «Abschluss») sind die Schritte 1–4 erledigt: sie stecken hinter «✓ Beratung abgeschlossen ▾»
+  // und klappen erst auf Klick auf (oder wenn einer davon geöffnet ist). Der Fokus liegt auf Schritt 5.
+  const nfPhaseAktiv = p.status === 'Abschluss';
+  const haken = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 20.6 7.4 19.2 6z"/></svg>';
+  const tabs = PROZESS_TABS.map((t, i) => {
     const active = state.planungTab === t.key;
+    const past = nfPhaseAktiv && t.key !== 'nachfuehrung';
     const locked = t.key === 'nachfuehrung' && nachfuehrungGesperrt(p);
     // Kontrolle (nur Admin) liegt als Zwischenschritt «4.1» zwischen Gesuch (4) und Nachführung (5)
     const kontrolle = (t.key === 'konto' && state.role === 'Admin')
-      ? `<button class="subtab-btn subtab-intern ${state.planungTab === 'kontrolle' ? 'active' : ''}" data-subtab="kontrolle" title="Nur für Admin sichtbar"><span class="subtab-nr nr-sub ${state.planungTab === 'kontrolle' ? 'nr-current' : 'nr-upcoming'}">4.1</span><span class="subtab-label">Kontrolle</span></button>` : '';
-    return `<button class="subtab-btn ${active ? 'active' : ''}${locked ? ' is-locked' : ''}" data-subtab="${t.key}"${locked ? ' aria-disabled="true"' : ''} title="${locked ? NF_KONTO_HINWEIS : 'Schritt ' + (i + 1) + ': ' + t.label}">
-      <span class="subtab-nr ${active ? 'nr-current' : 'nr-upcoming'}">${i + 1}</span><span class="subtab-label"><span class="lbl-full">${t.label}</span><span class="lbl-short">${t.short}</span></span>
-    </button>` + kontrolle;
-  }).join('');
+      ? `<button class="subtab-btn subtab-intern${nfPhaseAktiv ? ' is-past' : ''} ${state.planungTab === 'kontrolle' ? 'active' : ''}" data-subtab="kontrolle" title="Nur für Admin sichtbar"><span class="subtab-nr nr-sub ${state.planungTab === 'kontrolle' ? 'nr-current' : 'nr-upcoming'}">4.1</span><span class="subtab-label">Kontrolle</span></button>` : '';
+    return { key: t.key, html: `<button class="subtab-btn ${active ? 'active' : ''}${locked ? ' is-locked' : ''}${past ? ' is-past' : ''}${nfPhaseAktiv && t.key === 'nachfuehrung' ? ' is-focus' : ''}" data-subtab="${t.key}"${locked ? ' aria-disabled="true"' : ''} title="${locked ? NF_KONTO_HINWEIS : 'Schritt ' + (i + 1) + ': ' + t.label + (past ? ' (erledigt)' : '')}">
+      <span class="subtab-nr ${past ? 'nr-done' : active ? 'nr-current' : 'nr-upcoming'}">${past ? haken : i + 1}</span><span class="subtab-label"><span class="lbl-full">${t.label}</span><span class="lbl-short">${t.short}</span></span>
+    </button>` + kontrolle };
+  });
+  if (!nfPhaseAktiv) return tabs.map(t => t.html).join('');
+  const offen = state.beratungOffen || state.planungTab !== 'nachfuehrung';
+  const schalter = `<button type="button" class="subtab-gruppe${offen ? ' is-open' : ''}" id="btn-beratung-toggle" aria-expanded="${offen}" title="${offen ? 'Schritte 1–4 zuklappen' : 'Schritte 1–4 anzeigen'}"><span class="subtab-gruppe-check">${haken}</span>Beratung abgeschlossen<span class="subtab-gruppe-pfeil">${offen ? '▴' : '▾'}</span></button>`;
+  return schalter + tabs.filter(t => offen || t.key === 'nachfuehrung').map(t => t.html).join('');
 }
 
 // Aktion am Ende des aktuellen Prozessschritts: schliesst den Schritt ab und startet den nächsten (Statuswechsel im System).
@@ -1553,6 +1563,7 @@ function prozessAktionAusfuehren(p, a) {
       return;
     }
   }
+  const vorher = tabStaende(p);
   if (a.id === 'start') {
     p.epaBeratung.datumBeratungsbeginn = today;
     toast('EPA Beratung wurde gestartet.');
@@ -1580,6 +1591,7 @@ function prozessAktionAusfuehren(p, a) {
     toast(a.toast || `Schritt abgeschlossen: «${a.label}».`);
     if (a.weiter) state.planungTab = a.weiter;
   }
+  stempleAenderungen(p, vorher);
   renderPlanungDetail();
   const sc = document.querySelector('.panel-content'); if (sc) sc.scrollTop = 0;
 }
@@ -1597,6 +1609,50 @@ function renderTabFooter(p) {
     ${aktion && aktion.hint ? `<div class="tab-footer-hint">${escapeHtml(aktion.hint)}</div>` : `<div class="tab-footer-label">Prozess · Schritt ${i + 1} von ${PROZESS_TABS.length}</div>`}
     <div class="tab-footer-right">${right}</div>
   </div>`;
+}
+
+/* ---- Schreibschutz in der Nachführung und «Zuletzt geändert» je Tab ---- */
+// Ab Status «Abschluss» (Beratung abgeschlossen) sind die Tabs 1–4 für alle ausser Admin schreibgeschützt. Tab 5 «Nachführung» bleibt bearbeitbar.
+function planungGesperrt(p) { return p.status === 'Abschluss' && state.role !== 'Admin'; }
+const GESPERRT_TABS = ['grunddaten', 'epa', 'massnahmen', 'konto'];
+const GESPERRT_HINWEIS = 'Nur Ansicht · Beratung abgeschlossen, Änderungen nur durch Admin';
+
+// Welche Daten gehören zu welchem Tab? Ändert sich der Inhalt, erhält der Tab das heutige Datum.
+function tabStaende(p) {
+  const eb = p.epaBeratung, ef = p.energieplanungFelder;
+  const stand = werte => JSON.stringify(werte);
+  return {
+    grunddaten: stand([ef.verantwortlichkeit, ef.beraterEnergieplanung]),
+    epa: stand([eb.name, eb.beratungsperson, eb.geplanterStart, eb.datumBeratungsbeginn, eb.epaAbschluss, eb.bedarfEnergierichtplan, eb.bedarfKoordination, eb.gebieteKoordinationsbedarf, ef.nettoNullZiel, ef.energieeffizienzZiel, ef.stromproduktionZiel]),
+    massnahmen: stand(p.massnahmen),
+    konto: stand([p.konto, eb.gesuchseingang, eb.beratungAbschluss]),
+    kontrolle: stand([eb.gesuchseingang, eb.gesuchsNr, eb.auszahlungsbetrag, eb.kommentar]),
+  };
+}
+// Aufruf nach jeder Änderung mit dem Stand von vorher (tabStaende vor der Änderung)
+function stempleAenderungen(p, vorher) {
+  const nachher = tabStaende(p), heute = formatDate(new Date());
+  p.geaendert = p.geaendert || {};
+  Object.keys(nachher).forEach(tab => { if (nachher[tab] !== vorher[tab]) p.geaendert[tab] = heute; });
+}
+// Dummy-Daten: plausibler Ausgangswert aus den Meilensteinen der Planung
+function initGeaendert(p) {
+  const eb = p.epaBeratung;
+  const erstes = (...werte) => werte.find(v => v && v !== '-') || null;
+  const letzteNf = erstes(p.pruefstatus.letzteUeberpruefung);
+  p.geaendert = {
+    grunddaten: erstes(eb.datumBeratungsbeginn),
+    epa: erstes(eb.epaAbschluss, eb.datumBeratungsbeginn),
+    massnahmen: p.massnahmen.length ? erstes(letzteNf, eb.epaAbschluss, eb.datumBeratungsbeginn) : null,
+    konto: erstes(eb.beratungAbschluss, eb.gesuchseingang),
+    kontrolle: erstes(eb.gesuchseingang),
+  };
+}
+function tabInfoHtml(p, tab) {
+  if (tab === 'nachfuehrung') return '';
+  const datum = p.geaendert && p.geaendert[tab];
+  const hinweis = planungGesperrt(p) && GESPERRT_TABS.includes(tab) ? `<span class="tab-info-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>${GESPERRT_HINWEIS}</span>` : '';
+  return `${hinweis}<span class="tab-info-date">${datum ? 'Zuletzt geändert: ' + escapeHtml(datum) : 'Noch keine Änderung'}</span>`;
 }
 
 // Löschen ist nur möglich, solange die EPA Beratung noch nicht gestartet ist (Prozessschritt Personen). Ab der EPA Beratung nicht mehr.
@@ -1622,9 +1678,10 @@ function bindTabFooter(p) {
 }
 
 function renderPlanungDetail() {
+  geoEditorStop();   // Neuzeichnen beendet den Karteneditor; der Entwurf (state.mfGeo) bleibt erhalten
   updateGemeindeKarte();
   const p = findPlanung(state.planungId);
-  if (!p) { state.view = 'list'; render(); return; }
+  if (!p || !planungDarfSehen(p)) { state.view = 'list'; state.planungId = null; render(); return; }   // nur berechtigte Planungen, auch bei Aufruf über die URL
 
   // Das Kontrolle-Tab ist Admin-exklusiv — bei Rollenwechsel weg von Admin auf Planungsdetails zurückfallen.
   if (state.planungTab === 'kontrolle' && state.role !== 'Admin') {
@@ -1634,18 +1691,28 @@ function renderPlanungDetail() {
   if (state.planungTab !== 'massnahmen') state.nfZurueck = false;
   if (state.planungTab === 'nachfuehrung' && nachfuehrungGesperrt(p)) { state.planungTab = 'konto'; state.planungDetailsMode = 'edit'; state.nfKontoHinweis = true; toast('Nachführung noch nicht möglich – es fehlen: ' + fehlendeKontoFelder(p).map(f => f.label).join(', ') + '.'); }
 
+  // Schreibschutz: offene Bearbeitungsmodi beenden (z. B. nach Benutzerwechsel oder Umleitung)
+  if (planungGesperrt(p)) {
+    state.planungDetailsMode = 'view'; state.planungPendingStatus = null; state.nfKontoHinweis = false;
+    if (state.planungTab === 'massnahmen') {
+      if (state.mdMode === 'edit' || state.mdMode === 'new') state.mdMode = state.massnahmeId ? 'view' : null;
+      state.massList.selected.clear();
+    }
+  }
+
   $panel.innerHTML = `<div class="detail-wrap">
     ${renderNavRow('Zurück zur Liste', [{ label: uebersichtTitel() }, { label: p.id }])}
     <h2 class="panel-title title-with-chip" style="margin-bottom:4px;">${planungTitel(p)}</h2>
-    ${renderPruefstatusPill(p) && state.planungTab !== 'nachfuehrung' ? `<div class="process-label">${renderPruefstatusPill(p)}</div>` : ''}
-    ${renderPruefungBanner(p)}
 
     <div class="subtab-row">
       ${renderProzessTabs(p)}
     </div>
 
     <div class="subtab-content">
+      ${/* Hinweise zur Nachführung stehen unter den Tabs, damit die Tabzeile beim Wechseln nicht springt. Banner ersetzt die Pill. */''}
+      ${renderPruefungBanner(p) || (renderPruefstatusPill(p) && state.planungTab !== 'nachfuehrung' ? `<div class="process-label">${renderPruefstatusPill(p)}</div>` : '')}
       ${state.nfZurueck && state.planungTab === 'massnahmen' ? '<button type="button" class="nf-back" id="btn-nf-back">← Zurück zur Nachführung</button>' : ''}
+      <div class="tab-info" id="tab-info">${tabInfoHtml(p, state.planungTab)}</div>
       ${PANE_TABS.includes(state.planungTab) ? renderPlanungDetailsTabContent(p)
         : state.planungTab === 'massnahmen' ? renderPlanungMassnahmenTabContent(p)
         : state.planungTab === 'nachfuehrung' ? renderPlanungNachfuehrungTabContent(p)
@@ -1660,6 +1727,13 @@ function renderPlanungDetail() {
   bindTabFooter(p);
   const nfBack = document.getElementById('btn-nf-back');
   if (nfBack) nfBack.addEventListener('click', () => { state.planungTab = 'nachfuehrung'; state.nfZurueck = false; renderPlanungDetail(); });
+  const beratungToggle = document.getElementById('btn-beratung-toggle');
+  if (beratungToggle) beratungToggle.addEventListener('click', () => {
+    // Zuklappen, während ein erledigter Schritt offen ist: zurück zur Nachführung
+    if (beratungToggle.classList.contains('is-open')) { state.beratungOffen = false; if (state.planungTab !== 'nachfuehrung' && !nachfuehrungGesperrt(p)) { state.planungDetailsMode = 'view'; state.planungTab = 'nachfuehrung'; } }
+    else state.beratungOffen = true;
+    renderPlanungDetail();
+  });
   $panel.querySelectorAll('[data-subtab]').forEach(btn => {
     btn.addEventListener('click', () => {
       const ziel = btn.dataset.subtab;
@@ -1667,9 +1741,11 @@ function renderPlanungDetail() {
       // Im Bearbeitungsmodus zwischen den Formular-Tabs wechseln, ohne neu zu rendern (Eingaben bleiben erhalten).
       if (state.planungDetailsMode === 'edit' && PANE_TABS.includes(ziel) && PANE_TABS.includes(state.planungTab)) {
         activatePane(ziel);
+        document.getElementById('tab-info').innerHTML = tabInfoHtml(p, ziel);
         return;
       }
       state.planungTab = ziel;
+      if (ziel === 'nachfuehrung') state.beratungOffen = false;
       renderPlanungDetail();
     });
   });
@@ -1825,6 +1901,7 @@ function renderImportDialog() {
 function importAusfuehren(p) {
   const imp = state.import;
   let ueber = 0, neu = 0, alt = 0;
+  const vorher = tabStaende(p);
   const nf = nfState(p), beruehre = id => { nf.beruehrt[id] = true; nf.massnahmen[id] = false; nfBearbeitet(p); };   // importierte/geänderte Massnahmen müssen noch geprüft und bestätigt werden
   imp.rows.forEach((r, i) => {
     const z = imp.ziel[i];
@@ -1856,6 +1933,7 @@ function importAusfuehren(p) {
     m.prozessstatus = a; beruehre(m.id);
     alt++;
   });
+  stempleAenderungen(p, vorher);
   return { ueber, neu, alt };
 }
 
@@ -2509,7 +2587,9 @@ function bindPlanungNachfuehrungTab(p) {
     el.addEventListener('change', () => {
       const neu = el.value || '-';
       if (neu === (ef[f.key] || '-')) return;
+      const vorher = tabStaende(p);
       ef[f.key] = neu;
+      stempleAenderungen(p, vorher);
       if (nfAktiv(p)) nfBearbeitet(p);
       toast('Gespeichert.');
     });
@@ -2576,6 +2656,7 @@ function bindPlanungNachfuehrungTab(p) {
         if (v && !/^\d+$/.test(v)) { feldMeldung(el, MF_BUDGET_MSG); return; }
         v = v ? formatChf(Number(v)) : '';
       }
+      const vorher = tabStaende(p);
       m[key] = v || '-';
       if (key === 'startdatum' || key === 'faelligkeitsdatum') {
         m.umsetzungszeitraum = umsetzungszeitraumFor(parseCHDate(m.startdatum), parseCHDate(m.faelligkeitsdatum));
@@ -2586,6 +2667,7 @@ function bindPlanungNachfuehrungTab(p) {
         if (dateEl) feldMeldung(dateEl, fe.faelligkeitsdatum || '');
         if (key === 'startdatum') { const se = document.getElementById('nfp-' + id + '-startdatum'); if (se) feldMeldung(se, fe.startdatum || ''); }
       } else feldMeldung(el, '');
+      stempleAenderungen(p, vorher);
       if (state.nfFehler[id]) delete state.nfFehler[id][key];
       nf.beruehrt[id] = true; nf.massnahmen[id] = false; nfBearbeitet(p);
       // Beendete Massnahme wird durch die Änderung prüfpflichtig (z. B. Status auf «Umsetzung»): Karte neu aufbauen, damit «Bestätigen» sofort erscheint
@@ -2597,7 +2679,9 @@ function bindPlanungNachfuehrungTab(p) {
   const neuBtn = document.getElementById('btn-nf-neu');
   if (neuBtn) neuBtn.addEventListener('click', () => {
     const id = 'M-' + (nextMassnahmeSeq++);
+    const vorher = tabStaende(p);
     p.massnahmen.push({ id: id, esNr: '-', name: '-', prozessstatus: 'Geplant', ausEpa: '-', beschreibung: '-', handlungsfeld: '-', aktivitaetsbereich: '-', prioritaet: '-', umsetzungszeitraum: '-', startdatum: '-', faelligkeitsdatum: '-', budget: '-', verantwortlichkeit: '-', bemerkungen: '-' });
+    stempleAenderungen(p, vorher);
     nf.neu = nf.neu || {}; nf.neu[id] = true; nf.beruehrt[id] = true; nf.massnahmen[id] = false; nfBearbeitet(p);
     state.nfPruefId = id; state.nfAktivTab = 'massnahmen';
     rerender();
@@ -2607,7 +2691,9 @@ function bindPlanungNachfuehrungTab(p) {
   if (verwBtn) verwBtn.addEventListener('click', async () => {
     const id = nfPruefAuswahl(p), m = p.massnahmen.find(x => x.id === id); if (!m) return;
     if (!await confirmDialog('Die in dieser Nachführung erfasste Massnahme ' + id + ' wirklich verwerfen?', { title: 'Massnahme verwerfen', confirmLabel: 'Verwerfen', danger: true })) return;
+    const vorher = tabStaende(p);
     p.massnahmen = p.massnahmen.filter(x => x.id !== id);
+    stempleAenderungen(p, vorher);
     delete nf.neu[id]; delete nf.beruehrt[id]; delete nf.massnahmen[id]; delete state.nfFehler[id];
     state.nfPruefId = null; state.massnahmeId = null; state.mdMode = null;
     toast(id + ' wurde verworfen.');
@@ -2688,7 +2774,7 @@ function renderPlanungDetailsViewContent(p) {
     body = renderGesuchStand(p) + body;
   }
   // "Bearbeiten" sitzt rechts in der Überschrift des ersten Abschnitts
-  body = body.replace('</h3>', '</h3><button class="btn btn-secondary btn-sm btn-with-icon" id="btn-edit-planung"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span>Bearbeiten</span></button>');
+  if (!planungGesperrt(p)) body = body.replace('</h3>', '</h3><button class="btn btn-secondary btn-sm btn-with-icon" id="btn-edit-planung"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span>Bearbeiten</span></button>');
   return `
     ${body}
   `;
@@ -2709,7 +2795,7 @@ function yesNoSelect(id, value) {
 }
 document.addEventListener('click', e => {
   const btn = e.target.closest('.tri-opt');
-  if (!btn) return;
+  if (!btn || !btn.dataset.triValue) return;   // nur Ja/Nein-Umschalter (der Status-Umschalter hat eigene Logik)
   const group = btn.closest('.tri-switch');
   const input = group.querySelector('input[type=hidden]');
   input.value = input.value === btn.dataset.triValue ? '-' : btn.dataset.triValue;
@@ -2732,7 +2818,7 @@ function renderPlanungDetailsFormContent(p) {
     <div ${pane('epa')}>
     <h3 class="subheading" style="margin-top:0;">EPA Beratung</h3>
     <div class="form-field"><label>Name EPA-Beratung</label><input type="text" id="f-eb-name" value="${escapeAttr(fixDash(eb.name))}"></div>
-    <div class="form-field"><label>Beratungsperson${condReq}</label>${beraterFeld(p, 'f-eb-beratungsperson', eb.beratungsperson)}</div>
+    <div class="form-field"><label>Beratungsperson${condReq}</label>${personSelect('f-eb-beratungsperson', eb.beratungsperson, null, true)}</div>
     <div class="form-field"><label>Geplanter Start EPA-Beratung</label>${geplanterStartInput(eb.geplanterStart)}</div>
     <div class="form-field"><label>Datum Beratungsbeginn${condReq}</label><input type="text" id="f-eb-datum" placeholder="dd.MM.yyyy" value="${escapeAttr(fixDash(eb.datumBeratungsbeginn))}"></div>
     <div class="form-field"><label>Bedarf eines Energierichtplans?${condReq}</label>${yesNoSelect('f-eb-energierichtplan', eb.bedarfEnergierichtplan)}</div>
@@ -2749,7 +2835,7 @@ function renderPlanungDetailsFormContent(p) {
     <h3 class="subheading" style="margin-top:0;">Energieplanung</h3>
     <input type="hidden" id="f-status" value="${escapeAttr(state.planungPendingStatus || p.status)}">
     <div class="form-field"><label>Verantwortlichkeit Gemeinde${kontaktGemeindeInfo()}</label>${personSelect('f-verantwortlichkeit', ef.verantwortlichkeit, p.gemeinde)}</div>
-    <div class="form-field"><label>Berater/in Energieplanung</label>${beraterFeld(p, 'f-berater-energieplanung', ef.beraterEnergieplanung, KEINE_EXTERNE_BEGLEITUNG)}</div>
+    <div class="form-field"><label>Berater/in Energieplanung</label>${personSelect('f-berater-energieplanung', ef.beraterEnergieplanung, null, true, KEINE_EXTERNE_BEGLEITUNG)}</div>
     </div>
 
     <div ${pane('konto')}>
@@ -2814,7 +2900,8 @@ function bindPlanungDetailsTab(p) {
       render();
     }
   });
-  document.getElementById('btn-edit-planung').addEventListener('click', () => {
+  const editBtn = document.getElementById('btn-edit-planung');
+  if (editBtn) editBtn.addEventListener('click', () => {
     state.planungDetailsMode = 'edit';
     state.planungPendingStatus = p.status;
     renderPlanungDetail();
@@ -2864,9 +2951,9 @@ function bindPlanungDetailsForm(p) {
       return;
     }
     clearPlanungFieldErrors();
-    const beraterLock = beraterGesperrt(p);   // vor dem Statuswechsel prüfen: abgeschlossene Beratung → beratende Person nur durch Admin änderbar
+    const vorher = tabStaende(p);
     eb.name = document.getElementById('f-eb-name').value || eb.name;
-    if (!beraterLock) eb.beratungsperson = document.getElementById('f-eb-beratungsperson').value || '-';
+    eb.beratungsperson = document.getElementById('f-eb-beratungsperson').value || '-';
     eb.datumBeratungsbeginn = document.getElementById('f-eb-datum').value || '-';
     if (state.role === 'Admin') eb.geplanterStart = document.getElementById('f-eb-geplant').value || '-';   // nur Admin dürfen die Jahresplanung ändern
     eb.bedarfEnergierichtplan = document.getElementById('f-eb-energierichtplan').value;
@@ -2880,11 +2967,12 @@ function bindPlanungDetailsForm(p) {
 
     p.status = document.getElementById('f-status').value;
     ef.verantwortlichkeit = document.getElementById('f-verantwortlichkeit').value || '-';
-    if (!beraterLock) ef.beraterEnergieplanung = document.getElementById('f-berater-energieplanung').value || '-';
+    ef.beraterEnergieplanung = document.getElementById('f-berater-energieplanung').value || '-';
     ef.nettoNullZiel = document.getElementById('f-netto').value || '-';
     ef.energieeffizienzZiel = document.getElementById('f-effizienz').value || '-';
     ef.stromproduktionZiel = document.getElementById('f-strom').value || '-';
     eb.prozessstatus = p.status;
+    stempleAenderungen(p, vorher);
 
     toast('Energieplanung wurde gespeichert.');
     state.planungDetailsMode = 'view';
@@ -2959,10 +3047,12 @@ function bindPlanungKontrolleForm(p) {
     renderPlanungDetail();
   });
   document.getElementById('btn-save-kontrolle').addEventListener('click', () => {
+    const vorher = tabStaende(p);
     eb.gesuchseingang = document.getElementById('f-eb-gesuchseingang').value || '-';
     eb.gesuchsNr = Number(document.getElementById('f-eb-gesuchsnr').value) || eb.gesuchsNr;
     eb.auszahlungsbetrag = Number(document.getElementById('f-eb-auszahlungsbetrag').value.replace(/['’\s]/g, '')) || eb.auszahlungsbetrag;
     eb.kommentar = document.getElementById('f-eb-kommentar').value || '-';
+    stempleAenderungen(p, vorher);
     toast('Kontrolle wurde gespeichert.');
     state.planungKontrolleMode = 'view';
     renderPlanungDetail();
@@ -2981,9 +3071,10 @@ function renderPlanungMassnahmenTabContent(p) {
 }
 
 function renderMassnahmenListPanel(p, massList) {
+  const nurLesen = planungGesperrt(p);
   return `
     <div class="toolbar-row">
-      <button class="btn-square" id="btn-add-massnahme" title="Neue Massnahme">+</button>
+      ${nurLesen ? '' : '<button class="btn-square" id="btn-add-massnahme" title="Neue Massnahme">+</button>'}
       <div class="search-input-wrap${state.massList.search ? ' has-value' : ''}">
         <input type="text" id="massnahme-search" placeholder="ID, ES-Nr., Name..." value="${escapeAttr(state.massList.search)}">
         ${searchClearBtn('massnahme-search', state.massList.search)}
@@ -2998,14 +3089,14 @@ function renderMassnahmenListPanel(p, massList) {
     ${massList.length === 0 ? `<div class="empty-state">Keine Massnahmen gefunden.</div>` :
       `<div class="table-scroll"><table class="data-table massnahmen-table md-table">
         <thead><tr>
-          <th class="col-check"><input type="checkbox" id="select-all-massnahmen"></th>
+          ${nurLesen ? '' : '<th class="col-check"><input type="checkbox" id="select-all-massnahmen"></th>'}
           ${massnahmenSortHeader('name', 'Massnahme')}
           ${massnahmenSortHeader('prozessstatus', 'Status')}
         </tr></thead>
         <tbody>
           ${massList.map(m => `
             <tr data-open-massnahme="${m.id}" class="${state.massnahmeId === m.id ? 'active' : ''}">
-              <td class="col-check"><input type="checkbox" class="row-check" data-massnahme-id="${m.id}" ${state.massList.selected.has(m.id) ? 'checked' : ''}></td>
+              ${nurLesen ? '' : `<td class="col-check"><input type="checkbox" class="row-check" data-massnahme-id="${m.id}" ${state.massList.selected.has(m.id) ? 'checked' : ''}></td>`}
               <td>
                 <div class="md-row-name">${m.name}${geoIcon(m)}</div>
                 <div class="md-row-meta">${m.id} · ${val(m.umsetzungszeitraum)}</div>
@@ -3017,14 +3108,16 @@ function renderMassnahmenListPanel(p, massList) {
       </table></div>`}
 
     <div class="btn-row right" style="margin-top:14px;">
-      <button type="button" class="btn btn-primary btn-sm btn-with-icon" id="btn-import-massnahmen" title="Bestehende Massnahmen werden aktualisiert, neue ergänzt."><svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></svg><span>CSV importieren</span></button>
+      ${nurLesen ? '' : `<button type="button" class="btn btn-primary btn-sm btn-with-icon" id="btn-import-massnahmen" title="Bestehende Massnahmen werden aktualisiert, neue ergänzt."><svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></svg><span>CSV importieren</span></button>`}
       <button class="btn btn-secondary" id="btn-export-massnahmen">Export Massnahmen CSV</button>
     </div>
   `;
 }
 
 function bindMassnahmenListPanel(p) {
-  document.getElementById('btn-add-massnahme').addEventListener('click', () => {
+  const addBtn = document.getElementById('btn-add-massnahme');
+  if (addBtn) addBtn.addEventListener('click', () => {
+    state.mfGeo = undefined;
     state.massnahmeId = null;
     state.mdMode = 'new';
     renderPlanungDetail();
@@ -3036,7 +3129,8 @@ function bindMassnahmenListPanel(p) {
     el.focus(); el.setSelectionRange(el.value.length, el.value.length);
   });
   document.getElementById('massnahme-filter').addEventListener('change', e => { state.massList.filter = e.target.value; renderPlanungDetail(); });
-  document.getElementById('btn-import-massnahmen').addEventListener('click', openImportDialog);
+  const impBtn = document.getElementById('btn-import-massnahmen');
+  if (impBtn) impBtn.addEventListener('click', openImportDialog);
   document.getElementById('btn-export-massnahmen').addEventListener('click', () => exportMassnahmenCsv(p));
   bindBulkBar(p);
   $panel.querySelectorAll('[data-sort]').forEach(th => {
@@ -3150,7 +3244,9 @@ function bindBulkBar(p) {
     const label = BULK_FIELD_LABELS[field];
     const count = state.massList.selected.size;
     if (!await confirmDialog(`${label} für ${count} Massnahme${count === 1 ? '' : 'n'} auf "${value}" setzen?`, { title: "Änderung bestätigen", confirmLabel: "Übernehmen" })) return;
+    const vorher = tabStaende(p);
     p.massnahmen.forEach(m => { if (state.massList.selected.has(m.id)) m[field] = value; });
+    stempleAenderungen(p, vorher);
     toast(`${label} wurde für ${count} Massnahme${count === 1 ? '' : 'n'} aktualisiert.`);
     state.massList.selected.clear();
     renderPlanungDetail();
@@ -3362,16 +3458,6 @@ function personSelect(id, aktuell, nurGemeinden, nurExtern, keineOption) {
     '<optgroup label="Externe Fachpersonen">' + sortiert.filter(c => !istGemeindeKontakt(c)).map(opt).join('') + '</optgroup>') + '</select>';
 }
 
-// Nach abgeschlossener Beratung (Status «Abschluss») dürfen nur Admin die beratende Person ändern
-// (Tab 1 «Berater/in Energieplanung», Tab 2 «Beratungsperson»). Alle anderen Rollen: schreibgeschützt.
-const BERATER_GESPERRT_HINWEIS = 'Die Beratung ist abgeschlossen. Nur Admin können dieses Feld ändern.';
-function beraterGesperrt(p) { return p.status === 'Abschluss' && state.role !== 'Admin'; }
-function beraterFeld(p, id, aktuell, keineOption) {
-  if (!beraterGesperrt(p)) return personSelect(id, aktuell, null, true, keineOption);
-  const v = aktuell && aktuell !== '-' ? aktuell : '';
-  return `<input type="text" id="${id}" value="${escapeAttr(v)}" placeholder="Keine Angabe" readonly title="${escapeAttr(BERATER_GESPERRT_HINWEIS)}" aria-disabled="true"> <span class="np-hint">${escapeHtml(BERATER_GESPERRT_HINWEIS)}</span>`;
-}
-
 function fixDash(v) { return v === '-' ? '' : v; }
 
 /* ---------------------- MASSNAHME: DETAIL-/BEARBEITEN-PANEL (rechte Spalte) ---------------------- */
@@ -3381,9 +3467,9 @@ function renderMassnahmeDetailPanel(p) {
   }
   if (state.mdMode === 'view' && state.massnahmeId) {
     const m = findMassnahme(p, state.massnahmeId);
-    if (m) return renderMassnahmeViewPanel(m);
+    if (m) return renderMassnahmeViewPanel(m, planungGesperrt(p));
   }
-  return `<div class="md-empty">Wähle links eine Massnahme aus oder erstelle über "+" eine neue Massnahme.</div>`;
+  return `<div class="md-empty">${planungGesperrt(p) ? 'Wähle links eine Massnahme aus.' : 'Wähle links eine Massnahme aus oder erstelle über "+" eine neue Massnahme.'}</div>`;
 }
 
 // Kleines Icon in Listen: Massnahme hat eine geografische Markierung (je nach Art Pin, Linie, Kurve oder Fläche)
@@ -3391,40 +3477,43 @@ const GEO_ICONS = {
   'Punkt': '<path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z" fill="currentColor"/>',
   'Linie': '<path d="M4 19l5-8 5 4 6-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4" cy="19" r="2" fill="currentColor"/><circle cx="20" cy="5" r="2" fill="currentColor"/>',
   'Kurve': '<path d="M3 17c4-12 8 5 12-6 1.5-4 3.5-4 6-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="3" cy="17" r="2" fill="currentColor"/><circle cx="21" cy="8" r="2" fill="currentColor"/>',
-  'Fläche': '<path d="M4 9l8-5 8 4-2 10-9 3z" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'
+  'Fläche': '<path d="M4 9l8-5 8 4-2 10-9 3z" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  'Gemischt': '<path d="M11 4l8 3-1.5 7-7.5 1z" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 21l6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="5" cy="7" r="2.5" fill="currentColor"/>'
 };
 function geoIcon(m) {
   const g = m && m.geometrie;
   if (!g || !g.geometry) return '';
   return '<span class="geo-icon" title="Geografische Markierung: ' + escapeAttr(geometrieText(m)) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + (GEO_ICONS[g.art] || GEO_ICONS['Punkt']) + '</svg></span>';
 }
-// Kurzbeschreibung der geografischen Markierung, z. B. «3 Punkte · Emmen»
+// Kurzbeschreibung der geografischen Markierung, z. B. «3 Punkte · Emmen» oder «2 Punkte, 1 Fläche · Emmen»
+// Eine Massnahme kann Punkte, Linien und Flächen gleichzeitig haben (art «Gemischt», geometry = GeometryCollection).
 function geometrieText(m) {
   const g = m.geometrie;
   if (!g || !g.geometry) return '-';
-  const c = g.geometry.coordinates, t = g.geometry.type;
-  const n = t === 'Point' || t === 'LineString' || t === 'Polygon' ? 1 : c.length;
-  const bez = { Punkt: ['Punkt', 'Punkte'], Linie: ['Linie', 'Linien'], Kurve: ['Kurve', 'Kurven'], 'Fläche': ['Fläche', 'Flächen'] }[g.art] || [g.art, g.art];
-  return n + ' ' + (n === 1 ? bez[0] : bez[1]) + (g.gemeinde ? ' · ' + g.gemeinde : '');
+  const n = { Point: 0, LineString: 0, Polygon: 0 };
+  geoTeile(g.geometry).forEach(t => { n[t.type]++; });
+  const bez = [['Point', 'Punkt', 'Punkte'], ['LineString', g.art === 'Kurve' ? 'Kurve' : 'Linie', g.art === 'Kurve' ? 'Kurven' : 'Linien'], ['Polygon', 'Fläche', 'Flächen']];
+  const teile = bez.filter(b => n[b[0]]).map(b => n[b[0]] + ' ' + (n[b[0]] === 1 ? b[1] : b[2]));
+  return teile.join(', ') + (g.gemeinde ? ' · ' + g.gemeinde : '');
 }
-function renderMassnahmeViewPanel(m) {
-  const order = ['Geplant', 'Umsetzung', 'Abschluss'];
-  const idx = order.indexOf(m.prozessstatus);
-  const steps = order.map((label, i) => ({
-    label,
-    sub: i < idx ? 'Erledigt' : (i === idx ? 'In Bearbeitung' : 'Ausstehend'),
-    state: i < idx ? 'done' : (i === idx ? 'current' : 'upcoming')
-  }));
+// Status der Massnahme. Ansicht: farbige Pill im Kopf. Bearbeiten: Umschalter mit den drei Prozessstatus und abgesetzt «Verworfen».
+// Der Wert steckt im versteckten Feld mf-status und wird erst mit «Speichern» übernommen.
+function massnahmeStatusPill(status) { return `<span class="status-pill status-${status.toLowerCase()}">${escapeHtml(status)}</span>`; }
+function massnahmeStatusSwitch(status) {
+  const opt = st => `<button type="button" role="radio" class="tri-opt${st === status ? ' active' : ''}${st === 'Verworfen' ? ' seg-verworfen' : ''}" data-status-wert="${st}" aria-checked="${st === status}">${st}</button>`;
+  return `<div class="status-switch" role="radiogroup" aria-label="Status">
+    <input type="hidden" id="mf-status" value="${escapeAttr(status)}">
+    <div class="tri-switch">${['Geplant', 'Umsetzung', 'Abschluss'].map(opt).join('')}<span class="status-sep" aria-hidden="true"></span>${opt('Verworfen')}</div>
+  </div>`;
+}
+function renderMassnahmeViewPanel(m, nurLesen) {
 
   return `
     <div class="md-panel-header">
       <button type="button" class="md-close" id="btn-md-close" title="Auswahl aufheben" aria-label="Massnahme abwählen">✕</button>
       <span class="md-panel-id">${m.id}</span>
-      <h3>${m.name}</h3>
+      <h3>${m.name} ${massnahmeStatusPill(m.prozessstatus)}</h3>
     </div>
-    ${m.prozessstatus === 'Verworfen'
-      ? '<div class="md-verworfen"><span>Diese Massnahme wurde <strong>verworfen</strong>.</span><button type="button" class="btn btn-outline btn-sm" id="btn-md-wieder">Wieder aufnehmen</button></div>'
-      : renderStepper(steps, 'massnahme-stepper') + '<div class="md-verwerfen-row"><button type="button" class="btn-link md-verwerfen" id="btn-md-verwerfen">Massnahme verwerfen</button></div>'}
 
     <div class="field-grid">
       ${field('ES-Nr.', m.esNr)}
@@ -3442,16 +3531,22 @@ function renderMassnahmeViewPanel(m) {
       <div class="field-wide">${field('Bemerkungen / aktueller Stand', m.bemerkungen)}</div>
     </div>
 
-    <div class="md-actions">
+    ${nurLesen ? '' : `<div class="md-actions">
       <button type="button" class="btn-outline-danger md-del" id="btn-del-massnahme" title="Massnahme löschen" aria-label="Massnahme löschen">
         <svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
       </button>
-      <button class="btn btn-outline btn-with-icon" id="btn-geodaten" title="Geodaten" aria-label="Geodaten"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></button>
       <button class="btn btn-secondary btn-with-icon" id="btn-edit-massnahme"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span>Bearbeiten</span></button>
-    </div>
+    </div>`}
   `;
 }
 
+// Springt an den Anfang der Massnahme (rechte Spalte) und setzt den Fokus, ohne zusätzlich zu scrollen
+function zumMassnahmeKopf(fokusId) {
+  const kopf = document.querySelector('.md-right'), sc = document.querySelector('.panel-content');
+  if (kopf && sc) sc.scrollTop += kopf.getBoundingClientRect().top - sc.getBoundingClientRect().top - 12;
+  const el = fokusId && document.getElementById(fokusId);
+  if (el) el.focus({ preventScroll: true });
+}
 function renderMassnahmeFormPanel(p, isEdit) {
   const m = isEdit ? findMassnahme(p, state.massnahmeId) : null;
 
@@ -3462,6 +3557,7 @@ function renderMassnahmeFormPanel(p, isEdit) {
 
     <div class="form-field"><label>Name<span class="req">*</span></label>
       <input type="text" id="mf-name" placeholder="Name der Massnahme" value="${escapeAttr(m ? m.name : '')}"></div>
+    ${isEdit ? `<div class="form-field"><label>Status</label>${massnahmeStatusSwitch(m.prozessstatus)}</div>` : ''}
     <div class="form-field"><label>ES-NR.</label>
       <input type="text" id="mf-esnr" placeholder="bspw. 1.2.1" value="${escapeAttr(m && m.esNr !== '-' ? m.esNr : '')}"></div>
     <div class="form-field"><label>Beschreibung<span class="req">*</span></label>
@@ -3495,6 +3591,7 @@ function renderMassnahmeFormPanel(p, isEdit) {
       <input type="text" id="mf-budget" data-chf inputmode="numeric" placeholder="Budget in CHF (ganze Zahl)" autocomplete="off" value="${escapeAttr(m && m.budget !== '-' ? formatChfAmount(parseChfAmount(m.budget) ?? '') : '')}"></div>
     <div class="form-field"><label>Verantwortlichkeit</label>
       ${personSelect('mf-verantwortlichkeit', m ? m.verantwortlichkeit : '')}</div>
+    <div class="form-field"><label>Geografische Markierung</label><div id="geo-editor">${geoEditorHtml(p, m)}</div></div>
     <div class="form-field"><label>Bemerkungen / aktueller Stand</label>
       <textarea id="mf-bemerkungen" placeholder="Stand der Massnahme...">${escapeHtml(m && m.bemerkungen !== '-' ? m.bemerkungen : '')}</textarea></div>
 
@@ -3669,9 +3766,13 @@ function bindMassnahmeDetailPanel(p) {
   if (state.mdMode === 'view' && state.massnahmeId) {
     const m = findMassnahme(p, state.massnahmeId);
     if (!m) return;
+    document.getElementById('btn-md-close').addEventListener('click', massnahmeAbwaehlen);
+    if (planungGesperrt(p)) return;
     document.getElementById('btn-del-massnahme').addEventListener('click', async () => {
       if (await confirmDialog(`Massnahme ${m.id} wirklich löschen?`, { title: "Massnahme löschen", confirmLabel: "Löschen", danger: true })) {
+        const vorher = tabStaende(p);
         p.massnahmen = p.massnahmen.filter(x => x.id !== m.id);
+        stempleAenderungen(p, vorher);
         state.massList.selected.delete(m.id);
         toast(`${m.id} wurde gelöscht.`);
         state.massnahmeId = null;
@@ -3679,26 +3780,11 @@ function bindMassnahmeDetailPanel(p) {
         renderPlanungDetail();
       }
     });
-    document.getElementById('btn-geodaten').addEventListener('click', () => toast('Geodaten-Editor ist in diesem Prototyp nicht verfügbar (Karte ist statisch).'));
-    document.getElementById('btn-md-close').addEventListener('click', massnahmeAbwaehlen);
     document.getElementById('btn-edit-massnahme').addEventListener('click', () => {
-      state.mdMode = 'edit';
+      state.mdMode = 'edit'; state.mfGeo = undefined;
       renderPlanungDetail();
+      zumMassnahmeKopf('mf-name');   // Anfang der Massnahme, Cursor ins erste Feld
     });
-    const stepperEl = document.getElementById('massnahme-stepper');
-    if (stepperEl) bindStepper(stepperEl, label => {
-      if (label === m.prozessstatus) return;
-      m.prozessstatus = label;
-      toast(`Status von ${m.id} wurde auf „${label}“ gesetzt.`);
-      renderPlanungDetail();
-    });
-    const verwBtn = document.getElementById('btn-md-verwerfen');
-    if (verwBtn) verwBtn.addEventListener('click', async () => {
-      if (!await confirmDialog(`Massnahme ${m.id} verwerfen? Sie bleibt in der Liste erhalten, wird aber nicht mehr verfolgt.`, { title: 'Massnahme verwerfen', confirmLabel: 'Verwerfen', danger: true })) return;
-      m.prozessstatus = 'Verworfen'; toast(`${m.id} wurde verworfen.`); renderPlanungDetail();
-    });
-    const wiederBtn = document.getElementById('btn-md-wieder');
-    if (wiederBtn) wiederBtn.addEventListener('click', () => { m.prozessstatus = 'Geplant'; toast(`${m.id} wurde wieder aufgenommen (Status «Geplant»).`); renderPlanungDetail(); });
     return;
   }
 
@@ -3707,9 +3793,15 @@ function bindMassnahmeDetailPanel(p) {
   const m = isEdit ? findMassnahme(p, state.massnahmeId) : null;
 
   document.getElementById('btn-cancel').addEventListener('click', () => {
-    state.mdMode = isEdit ? 'view' : null;
+    state.mdMode = isEdit ? 'view' : null; state.mfGeo = undefined;
     renderPlanungDetail();
   });
+  // Status-Umschalter: Auswahl setzt nur das versteckte Feld, übernommen wird mit «Speichern»
+  $panel.querySelectorAll('[data-status-wert]').forEach(b => b.addEventListener('click', () => {
+    document.getElementById('mf-status').value = b.dataset.statusWert;
+    $panel.querySelectorAll('[data-status-wert]').forEach(x => { const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-checked', String(on)); });
+  }));
+  bindGeoEditor(p, m);
   bindMassnahmeFormValidation();
   document.getElementById('btn-save').addEventListener('click', () => {
     const errors = validateMassnahmeForm();
@@ -3732,8 +3824,11 @@ function bindMassnahmeDetailPanel(p) {
       bemerkungen: document.getElementById('mf-bemerkungen').value.trim() || '-',
       umsetzungszeitraum: umsetzungszeitraumFor(parseCHDate(start), parseCHDate(due)),
       verantwortlichkeit: document.getElementById('mf-verantwortlichkeit').value || '-',
-      prozessstatus: m ? m.prozessstatus : 'Geplant',
+      prozessstatus: m ? (document.getElementById('mf-status').value || m.prozessstatus) : 'Geplant',
     };
+    if (state.mfGeo !== undefined) data.geometrie = state.mfGeo;   // Geodaten nur übernehmen, wenn sie im Editor geändert wurden
+    state.mfGeo = undefined;
+    const vorher = tabStaende(p);
     if (isEdit) {
       Object.assign(m, data);
       toast(`${m.id} wurde gespeichert.`);
@@ -3745,7 +3840,9 @@ function bindMassnahmeDetailPanel(p) {
       toast(`${id} wurde angelegt.`);
       state.mdMode = 'view';
     }
+    stempleAenderungen(p, vorher);
     renderPlanungDetail();
+    zumMassnahmeKopf('btn-edit-massnahme');   // nach dem Speichern: Anfang der gespeicherten Massnahme, Fokus auf «Bearbeiten»
   });
 }
 
@@ -4843,6 +4940,227 @@ function massnahmeAbwaehlen() {
 const karteMassFilter = { punkt: true, linie: true, flaeche: true };
 const KARTE_MASS_FARBEN = { Geplant: '#5b6b7e', Umsetzung: '#e8710a', Abschluss: '#1f8f58', Verworfen: '#a9b2bd' };
 // Massnahmen der geöffneten Energieplanung (Punkte, Linien/Kurven, Flächen) auf der Karte; die gewählte Massnahme ist hervorgehoben
+/* ---------------------- GEODATEN-EDITOR (Massnahme bearbeiten) ----------------------
+   Im Bearbeiten-Modus einer Massnahme: Punkte, Linien und Flächen (beliebig kombiniert) in der Karte einzeichnen,
+   verschieben, Stützpunkte ändern und löschen. Änderungen landen im Entwurf state.mfGeo; «Geodaten speichern» speichert sie
+   bei einer bestehenden Massnahme sofort, bei einer neuen werden sie mit «Speichern» der Massnahme übernommen. Wer das
+   Formular mit ungespeicherten Geodaten verlässt, wird gefragt. Zeichnen und Bearbeiten: Leaflet-Geoman (free).
+   Gespeichert wird { art, geometry, gemeinde }: eine Art → art = Punkt/Linie/Fläche (Kurve bei Altdaten) mit (Multi-)Geometrie,
+   mehrere Arten → art = 'Gemischt' mit einer GeometryCollection. */
+var geoEdit = null;   // { massnahmeId, layer (FeatureGroup), loeschen (bool), zeichnen (null | 'Punkt' | 'Linie' | 'Fläche') }
+const GEO_ARTEN = ['Punkt', 'Linie', 'Fläche'];
+const GEO_FORM = { Punkt: 'CircleMarker', Linie: 'Line', 'Fläche': 'Polygon' };
+const GEO_STIL = { pane: 'geoEditPane', color: '#0b5cad', weight: 4, opacity: 1, fillColor: '#2f80d1', fillOpacity: 0.3, className: 'geo-edit-obj' };
+const GEO_PUNKT_STIL = { pane: 'geoEditPane', className: 'geo-edit-obj', radius: 8, color: '#fff', weight: 2, opacity: 1, fillColor: '#0b5cad', fillOpacity: 1 };
+// Aktueller Stand für das Formular: Entwurf, sonst gespeicherter Wert
+function geoEntwurf(m) { return state.mfGeo !== undefined ? state.mfGeo : (m && m.geometrie && m.geometrie.geometry ? m.geometrie : null); }
+function geoText(m) { const g = geoEntwurf(m); return g ? geometrieText({ geometrie: g }) : 'Keine Markierung'; }
+// Geometrie (auch Multi-Geometrien und GeometryCollection) in einzelne Objekte zerlegen
+function geoTeile(geom) {
+  if (!geom) return [];
+  const t = geom.type, c = geom.coordinates;
+  if (t === 'GeometryCollection') return geom.geometries.flatMap(geoTeile);
+  if (t === 'MultiPoint') return c.map(x => ({ type: 'Point', coordinates: x }));
+  if (t === 'MultiLineString') return c.map(x => ({ type: 'LineString', coordinates: x }));
+  if (t === 'MultiPolygon') return c.map(x => ({ type: 'Polygon', coordinates: x }));
+  return [geom];
+}
+function geoEditorHtml(p, m) {
+  const geaendert = state.mfGeo !== undefined ? '<span class="geo-geaendert">Wird mit dem Speichern der Massnahme übernommen.</span>' : '';
+  if (!geoEdit) return `<div class="geo-zu"><span class="geo-text">${escapeHtml(geoText(m))}${geaendert}</span>
+    <button type="button" class="btn btn-outline btn-sm btn-with-icon" id="btn-geo-start"><svg viewBox="0 0 24 24"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5a.5.5 0 0 0 .5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5a.5.5 0 0 0-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg><span>Geodaten editieren</span></button></div>`;
+  const z = geoEdit.zeichnen;
+  const hilfe = z
+    ? { Punkt: 'In die Karte klicken, um den Punkt zu setzen.', Linie: 'Stützpunkte setzen, Klick auf den letzten Punkt schliesst ab.', 'Fläche': 'Eckpunkte setzen, Klick auf den ersten Punkt schliesst die Fläche.' }[z] + ' Esc bricht ab.'
+    : geoEdit.loeschen ? 'Objekt in der Karte anklicken, um es zu löschen.'
+    : 'Ziehen verschiebt Objekte und Stützpunkte. Klick auf eine Kantenmitte fügt einen Stützpunkt ein, Rechtsklick entfernt ihn.';
+  const ICON_LOESCHEN = '<path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor"/>';
+  const werkzeug = (attr, aktiv, icon, label, extra) => `<button type="button" class="geo-tool${aktiv ? ' is-active' : ''}${extra || ''}" ${attr} aria-pressed="${aktiv}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span></button>`;
+  return `<div class="geo-offen">
+    <div class="geo-kopf"><span class="geo-titel">Geodaten bearbeiten</span><span class="geo-text">${escapeHtml(geoText(m))}</span></div>
+    <div class="geo-tools" role="toolbar" aria-label="Werkzeuge">
+      ${GEO_ARTEN.map(a => werkzeug(`data-geo-zeichnen="${a}" title="${a} einzeichnen"`, z === a, GEO_ICONS[a], '＋ ' + a)).join('')}
+      ${werkzeug('id="btn-geo-loeschen" title="Objekt löschen"', geoEdit.loeschen, ICON_LOESCHEN, 'Löschen', ' geo-tool-loeschen')}
+    </div>
+    <p class="geo-hilfe">${escapeHtml(hilfe)}</p>
+    <div class="geo-fuss"><button type="button" class="btn btn-secondary btn-sm" id="btn-geo-verwerfen">Verwerfen</button><button type="button" class="btn btn-primary btn-sm" id="btn-geo-fertig">${m ? 'Geodaten speichern' : 'Übernehmen'}</button></div>
+  </div>`;
+}
+function geoEditorRefresh(p, m) {
+  const box = document.getElementById('geo-editor');
+  if (!box) return;
+  box.innerHTML = geoEditorHtml(p, m);
+  bindGeoEditor(p, m);
+}
+function geoTextAktualisieren(m) { document.querySelectorAll('#geo-editor .geo-text').forEach(el => { el.textContent = geoText(m); }); }
+// Objekte aus der Karte in den Entwurf übernehmen
+function geoSammle(p, m) {
+  const teile = [];
+  geoEdit.layer.eachLayer(l => teile.push(l.toGeoJSON().geometry));
+  if (!teile.length) { state.mfGeo = null; return; }
+  const alt = m && m.geometrie;
+  const gruppen = [['Point', 'Punkt'], ['LineString', 'Linie'], ['Polygon', 'Fläche']].map(([typ, art]) => {
+    const t = teile.filter(x => x.type === typ);
+    return t.length ? { art, geometry: t.length === 1 ? t[0] : { type: 'Multi' + typ, coordinates: t.map(x => x.coordinates) } } : null;
+  }).filter(Boolean);
+  const eine = gruppen.length === 1 ? gruppen[0] : null;
+  state.mfGeo = {
+    art: eine ? (eine.art === 'Linie' && alt && alt.art === 'Kurve' ? 'Kurve' : eine.art) : 'Gemischt',
+    geometry: eine ? eine.geometry : { type: 'GeometryCollection', geometries: gruppen.map(g => g.geometry) },
+    gemeinde: gemeindeVonGeometrie(teile[0]) || (alt && alt.gemeinde) || p.gemeinde.split(',')[0].trim(),
+  };
+}
+// Gemeinde, in der das erste Objekt liegt (Punkt-in-Fläche über die Gemeindegrenzen der Karte)
+function gemeindeVonGeometrie(geom) {
+  if (!gemeindeLayer) return null;
+  let c = geom.coordinates;
+  while (Array.isArray(c[0])) c = c[0];
+  const pt = L.latLng(c[1], c[0]);
+  const drin = ring => { let ok = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a.lat > pt.lat) !== (b.lat > pt.lat) && pt.lng < (b.lng - a.lng) * (pt.lat - a.lat) / (b.lat - a.lat) + a.lng) ok = !ok; } return ok; };
+  let name = null;
+  gemeindeLayer.eachLayer(l => {
+    if (name || !l.getBounds || !l.getBounds().contains(pt)) return;
+    const ll = l.getLatLngs();
+    const polys = Array.isArray(ll[0]) && Array.isArray(ll[0][0]) ? ll : [ll];   // Polygon: [ringe], MultiPolygon: [[ringe]]
+    if (polys.some(poly => drin(poly[0]))) name = l.feature.properties.name;
+  });
+  return name;
+}
+function geoLayerAktivieren(p, m, l) {
+  if (l instanceof L.CircleMarker) l.setStyle(GEO_PUNKT_STIL); else if (l.setStyle) l.setStyle(GEO_STIL);
+  if (l.pm) {
+    l.pm.enable({ allowSelfIntersection: false, draggable: true });
+    l.on('pm:edit pm:dragend pm:vertexremoved', () => { geoSammle(p, m); geoTextAktualisieren(m); });
+  }
+  l.on('click', e => {
+    if (!geoEdit || !geoEdit.loeschen) return;
+    L.DomEvent.stop(e);
+    if (l.pm) l.pm.disable();
+    geoEdit.layer.removeLayer(l);
+    geoSammle(p, m); geoEditorRefresh(p, m);
+  });
+}
+function geoEditorStart(p, m) {
+  if (typeof L.PM === 'undefined') { toast('Der Karteneditor konnte nicht geladen werden (keine Internetverbindung?).'); return; }
+  if (state.layoutMode === 'data') { const b = document.querySelector('#view-toggle [data-view-mode="split"]'); if (b) b.click(); }
+  const g = geoEntwurf(m);
+  geoEdit = { massnahmeId: m ? m.id : null, layer: L.featureGroup().addTo(map), loeschen: false, zeichnen: null, start: state.mfGeo };
+  // Andere Kartenebenen (Gemeindeflächen der Energieplanungen, übrige Massnahmen, Fachlayer) reagieren während des Editierens
+  // nicht auf Maus und Klick, sonst öffnen sie Tooltips oder eine andere Planung statt einzuzeichnen (siehe CSS .geo-edit-aktiv)
+  map.getContainer().classList.add('geo-edit-aktiv');
+  // Eigene Ebene über allen anderen (Fachlayer 445, Massnahmen 450), damit die Objekte sichtbar und bedienbar sind
+  if (!map.getPane('geoEditPane')) map.createPane('geoEditPane').style.zIndex = 460;
+  map.pm.setGlobalOptions({ panes: { layerPane: 'geoEditPane', vertexPane: 'markerPane', markerPane: 'markerPane' } });
+  karteHighlightEntfernen(); map.eachLayer(l => l.closeTooltip && l.closeTooltip());
+  geoTeile(g && g.geometry).forEach(t => {
+    const l = t.type === 'Point' ? L.circleMarker([t.coordinates[1], t.coordinates[0]], GEO_PUNKT_STIL) : L.geoJSON(t, Object.assign({ style: () => GEO_STIL }, GEO_STIL)).getLayers()[0];
+    geoEdit.layer.addLayer(l);
+    geoLayerAktivieren(p, m, l);
+  });
+  map.off('pm:create'); map.off('pm:drawend');
+  map.on('pm:create', e => {
+    if (!geoEdit) { e.layer.remove(); return; }
+    geoEdit.layer.addLayer(e.layer);
+    geoLayerAktivieren(p, m, e.layer);
+    geoSammle(p, m);
+  });
+  map.on('pm:drawend', () => { if (geoEdit && geoEdit.zeichnen) { geoEdit.zeichnen = null; geoEditorRefresh(p, m); } });
+  updateMassnahmenKarte();
+  if (geoEdit.layer.getLayers().length) map.fitBounds(geoEdit.layer.getBounds().pad(0.6), { maxZoom: 17, animate: true });
+  else karteZoomAufPlanung(p);
+  geoEditorRefresh(p, m);
+}
+function geoEditorStop() {
+  if (!geoEdit) return;
+  map.pm.disableDraw();
+  map.off('pm:create'); map.off('pm:drawend');
+  geoEdit.layer.eachLayer(l => l.pm && l.pm.disable());
+  geoEdit.layer.remove();
+  geoEdit = null;
+  map.getContainer().classList.remove('geo-edit-aktiv');
+  updateMassnahmenKarte();
+}
+// «Geodaten speichern» speichert bei einer bestehenden Massnahme sofort. Bei einer neuen Massnahme bleiben sie («Übernehmen»)
+// im Entwurf, bis die Massnahme gespeichert wird (vorher gibt es sie noch nicht).
+function geoSpeichern(p, m) {
+  if (!m || state.mfGeo === undefined) return;
+  const vorher = tabStaende(p);
+  m.geometrie = state.mfGeo;
+  stempleAenderungen(p, vorher);
+  state.mfGeo = undefined;
+  toast('Geodaten wurden gespeichert.');
+}
+function geoVerwerfen() { state.mfGeo = geoEdit ? geoEdit.start : undefined; }
+// Gibt es Geodaten, die beim Verlassen des Formulars verloren gingen?
+function geoUngespeichert() {
+  if (!(state.tab === 'planungen' && state.view === 'detail' && state.planungTab === 'massnahmen')) return false;
+  if (state.mdMode === 'edit') return state.mfGeo !== undefined;
+  return state.mdMode === 'new' && !!geoEdit && state.mfGeo !== geoEdit.start;   // neue Massnahme: nur solange der Editor offen ist
+}
+// Rückfrage mit drei Antworten: 'speichern' | 'verwerfen' | 'weiter' (weiter bearbeiten)
+function geoVerlassenDialog(neu) {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.id = 'geo-verlassen-dialog';
+    overlay.innerHTML = `
+      <div class="modal-box" role="alertdialog" aria-modal="true" aria-labelledby="gv-title">
+        <h3 id="gv-title">Geodaten nicht gespeichert</h3>
+        <p class="modal-text">${neu ? 'Die eingezeichneten Geodaten sind noch nicht übernommen und gehen beim Verlassen verloren.' : 'Die Geodaten wurden geändert, aber noch nicht gespeichert.'}</p>
+        <div class="btn-row modal-actions">
+          <button type="button" class="btn btn-secondary" data-gv="weiter">Weiter bearbeiten</button>
+          <button type="button" class="btn btn-outline" data-gv="verwerfen">Verwerfen</button>
+          ${neu ? '' : '<button type="button" class="btn btn-primary" data-gv="speichern">Geodaten speichern</button>'}
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const done = r => { overlay.remove(); document.removeEventListener('keydown', onKey, true); resolve(r); };
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done('weiter'); } };
+    document.addEventListener('keydown', onKey, true);
+    overlay.addEventListener('click', e => { const b = e.target.closest('[data-gv]'); if (b) done(b.dataset.gv); else if (e.target === overlay) done('weiter'); });
+    overlay.querySelector('[data-gv="weiter"]').focus();
+  });
+}
+// Alle Klicks, die das Formular verlassen, laufen zuerst durch diese Prüfung (Capture-Phase). Danach wird der Klick wiederholt.
+const GEO_VERLASSEN = '.panel-tab, [data-subtab], [data-goto-tab], [data-open-massnahme], #btn-add-massnahme, #btn-back, #btn-cancel, #btn-nf-back, #btn-beratung-toggle, #btn-bestaetige-pruefung, .karte-uebersicht button, .karte-auswahl button, #role-menu [data-persona], #version-switch [data-nav]';
+document.addEventListener('click', async e => {
+  const ziel = e.target.closest && e.target.closest(GEO_VERLASSEN);
+  if (!ziel || !geoUngespeichert()) return;
+  e.preventDefault(); e.stopPropagation();
+  const p = findPlanung(state.planungId), neu = state.mdMode === 'new';
+  const m = neu ? null : findMassnahme(p, state.massnahmeId);
+  const antwort = await geoVerlassenDialog(neu);
+  if (antwort === 'weiter') return;
+  if (antwort === 'speichern') geoSpeichern(p, m); else state.mfGeo = neu && geoEdit ? geoEdit.start : undefined;
+  geoEditorStop(); geoEditorRefresh(p, m);
+  ziel.click();
+}, true);
+// Schliessen oder Neuladen der Seite: Warnung des Browsers
+window.addEventListener('beforeunload', e => { if (geoUngespeichert()) { e.preventDefault(); e.returnValue = ''; } });
+function bindGeoEditor(p, m) {
+  const start = document.getElementById('btn-geo-start');
+  if (start) start.addEventListener('click', () => geoEditorStart(p, m));
+  if (!geoEdit) return;
+  document.querySelectorAll('[data-geo-zeichnen]').forEach(b => b.addEventListener('click', () => {
+    const art = b.dataset.geoZeichnen, vorher = geoEdit.zeichnen;
+    geoEdit.loeschen = false;
+    map.pm.disableDraw();
+    if (vorher === art) geoEdit.zeichnen = null;   // nochmals klicken bricht das Zeichnen ab
+    else {
+      geoEdit.zeichnen = art;
+      map.pm.enableDraw(GEO_FORM[art], { continueDrawing: false, templineStyle: GEO_STIL, hintlineStyle: Object.assign({}, GEO_STIL, { dashArray: '5,5' }), pathOptions: art === 'Punkt' ? GEO_PUNKT_STIL : GEO_STIL });
+    }
+    geoEditorRefresh(p, m);
+  }));
+  document.getElementById('btn-geo-loeschen').addEventListener('click', () => {
+    map.pm.disableDraw(); geoEdit.zeichnen = null;
+    geoEdit.loeschen = !geoEdit.loeschen;
+    geoEditorRefresh(p, m);
+  });
+  document.getElementById('btn-geo-fertig').addEventListener('click', () => { geoSpeichern(p, m); geoEditorStop(); geoEditorRefresh(p, m); });
+  document.getElementById('btn-geo-verwerfen').addEventListener('click', () => { geoVerwerfen(); geoEditorStop(); geoEditorRefresh(p, m); });
+}
+
 function updateMassnahmenKarte() {
   if (karteMassnahmenLayer) { karteMassnahmenLayer.remove(); karteMassnahmenLayer = null; }
   if (karteAuswahlControl) { karteAuswahlControl.remove(); karteAuswahlControl = null; }
@@ -4861,19 +5179,30 @@ function updateMassnahmenKarte() {
   karteUebersichtControl.addTo(map);
   const gruppe = L.layerGroup();
   karteMassLayer = {};
-  p.massnahmen.forEach(m => {
+  // Im Bearbeiten-Modus zeigt die Karte den noch nicht gespeicherten Entwurf der Geodaten (state.mfGeo), nicht den gespeicherten Stand
+  const imFormular = state.planungTab === 'massnahmen' && (state.mdMode === 'edit' || state.mdMode === 'new') && state.mfGeo !== undefined;
+  const liste = p.massnahmen.map(m => imFormular && state.mdMode === 'edit' && m.id === state.massnahmeId ? Object.assign({}, m, { geometrie: state.mfGeo }) : m);
+  if (imFormular && state.mdMode === 'new' && state.mfGeo) liste.push({ id: 'neu', name: 'Neue Massnahme', prozessstatus: 'Geplant', geometrie: state.mfGeo });
+  liste.forEach(m => {
     const g = m.geometrie;
     if (!g || !g.geometry) return;
-    const klasse = g.art === 'Punkt' ? 'punkt' : g.art === 'Fläche' ? 'flaeche' : 'linie';
-    if (!karteMassFilter[klasse]) return;
-    const farbe = KARTE_MASS_FARBEN[m.prozessstatus] || '#5b6b7e', gewaehlt = m.id === state.massnahmeId;
-    const layer = L.geoJSON(g.geometry, {
+    if (geoEdit && (geoEdit.massnahmeId === m.id || (m.id === 'neu' && !geoEdit.massnahmeId))) return;   // wird im Editor gezeichnet
+    // Filter im Karteninhalt je Objekt (eine Massnahme kann Punkte, Linien und Flächen haben)
+    const sichtbar = geoTeile(g.geometry).filter(t => karteMassFilter[{ Point: 'punkt', LineString: 'linie', Polygon: 'flaeche' }[t.type]]);
+    if (!sichtbar.length) return;
+    const farbe = KARTE_MASS_FARBEN[m.prozessstatus] || '#5b6b7e', gewaehlt = m.id === state.massnahmeId || m.id === 'neu';
+    const layer = L.geoJSON({ type: 'FeatureCollection', features: sichtbar.map(t => ({ type: 'Feature', properties: {}, geometry: t })) }, {   // je Objekt ein Layer (Hover-Hervorhebung)
       pane: 'massnahmenPane',
       pointToLayer: (f, ll) => L.circleMarker(ll, { pane: 'massnahmenPane', radius: gewaehlt ? 9 : 6, color: '#ffffff', weight: 2, fillColor: farbe, fillOpacity: 1 }),
       style: () => ({ color: gewaehlt ? '#14324f' : farbe, weight: gewaehlt ? 5 : 3, opacity: 1, fillColor: farbe, fillOpacity: gewaehlt ? 0.55 : 0.35 })
     });
     layer.bindTooltip('<strong>' + escapeHtml(m.name) + '</strong><div class="karte-tt-sub">' + escapeHtml(m.id + ' · ' + m.prozessstatus) + '</div>', { className: 'karte-tooltip', sticky: false });
     layer.on('click', () => {
+      // Im Formular «Massnahme bearbeiten/neu» nicht wegnavigieren (sonst gingen ungespeicherte Eingaben verloren)
+      if (state.planungTab === 'massnahmen' && (state.mdMode === 'edit' || state.mdMode === 'new')) {
+        if (m.id !== state.massnahmeId && m.id !== 'neu') toast('Bitte die Massnahme zuerst speichern oder abbrechen.');
+        return;
+      }
       if (state.planungTab === 'nachfuehrung') {
         // In der Nachführung bleibt man dort: Massnahme in der Nachführungs-Ansicht öffnen statt in den Tab Massnahmen zu wechseln
         if (!state.nfDetails) state.nfDetails = {};
@@ -4895,6 +5224,7 @@ function updateMassnahmenKarte() {
     layer.addTo(gruppe);
   });
   karteMassnahmenLayer = gruppe.addTo(map);
+  if (geoEdit) gruppe.eachLayer(l => l.eachLayer(x => x.setStyle && x.setStyle({ opacity: 0.35, fillOpacity: 0.12 })));   // andere Massnahmen abgeschwächt
 
   // Gewählte Massnahme: bei Wechsel auf die Gemeinde der Massnahme zoomen; bei Abwahl bleibt der Zoom
   const sel = state.massnahmeId && state.mdMode !== 'new' ? findMassnahme(p, state.massnahmeId) : null;
@@ -5139,6 +5469,19 @@ function karteFachlayerPlanungen(key, opt) {
   const stil = { ps_kommunal: { color: '#6aa51a', weight: 1, fillColor: '#b4ef4a', fillOpacity: 0.75 }, ps_regional: { color: '#222', weight: 2, fillColor: '#f6efa5', fillOpacity: 0.8 }, ps_stand: { color: '#1d7a3a', weight: 3, fillColor: '#9bd5a5', fillOpacity: 0.4 } }[key];
   return L.geoJSON(GEMEINDEGRENZEN_LUZERN, { filter: f => namen.has(f.properties.name), renderer: opt.renderer, pane: opt.pane, interactive: false, style: () => stil });
 }
+// Fachlayer sind kantonale Grundlagen und für alle sichtbar. Ausnahme (schon vorher so): «Planungsstand / Planungsebene»
+// werden aus den sichtbaren Energieplanungen abgeleitet und deshalb bei einem Benutzerwechsel neu aufgebaut.
+const FACHLAYER_BERECHTIGT = ['ps_stand', 'ps_regional', 'ps_kommunal'];
+// Nach einem Benutzerwechsel: berechtigungsabhängige Fachlayer verwerfen und (falls eingeschaltet) neu aufbauen
+function karteFachlayerBerechtigungNeu() {
+  FACHLAYER_BERECHTIGT.forEach(key => {
+    const e = karteFachlayerEbenen[key];
+    if (!e) return;
+    if (map.hasLayer(e)) e.remove();
+    delete karteFachlayerEbenen[key];
+    karteFachlayerAnwenden(key);
+  });
+}
 function karteFachlayerAnwenden(key) {
   const planung = key.indexOf('ps_') === 0;
   if (typeof GEMEINDEGRENZEN_LUZERN === 'undefined' || !(planung || (typeof erzeugeFachlayer === 'function' && FACHLAYER_DUMMY[key]))) return;
@@ -5338,7 +5681,7 @@ function pushUrlState() {
   const h = stateToHash();
   if (h !== location.hash) history.pushState(null, '', h);
 }
-window.addEventListener('popstate', () => { applyHashToState(location.hash); syncUiToState(); render(); });
+window.addEventListener('popstate', () => { applyHashToState(location.hash); syncUiToState(); render(); karteFachlayerBerechtigungNeu(); });
 // Jede Änderung des Datenpanels (Navigation, Tab-Wechsel, Auswahl) und der Layout-Umschalter aktualisiert die URL.
 new MutationObserver(pushUrlState).observe($panel, { childList: true });
 document.querySelectorAll('#view-toggle [data-view-mode]').forEach(b => b.addEventListener('click', () => setTimeout(pushUrlState, 0)));
@@ -5346,6 +5689,7 @@ document.querySelectorAll('#view-toggle [data-view-mode]').forEach(b => b.addEve
 /* ---------------------- INIT ---------------------- */
 // Wird von index.html aufgerufen, nachdem alle Daten-Skripte (Kontakte, Planungen, Masterplan) geladen sind.
 function initApp() {
+  planungen.forEach(initGeaendert);
   applyHashToState(location.hash);
   syncUiToState();
   render();

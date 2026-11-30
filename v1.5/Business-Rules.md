@@ -1,6 +1,6 @@
 # Energieplanung Kanton Luzern – Business Rules (Version 1.5)
 
-Stand: 2026-11-12 · Gilt für den Prototyp in `v1.5/` (reines Frontend, Mock-Daten, kein Backend).
+Stand: 2026-11-30 · Gilt für den Prototyp in `v1.5/` (reines Frontend, Mock-Daten, kein Backend).
 
 Dieses Dokument beschreibt die fachlichen Regeln, die das System durchsetzen muss. Es ist die Grundlage für die Umsetzung durch Entwickler/innen. Wo der Prototyp eine Regel nur teilweise oder gar nicht durchsetzt, steht das unter **Hinweis / Lücke**.
 
@@ -69,12 +69,23 @@ Die Detailansicht führt durch 5 Schritte. Der aktuelle Schritt ergibt sich aus 
 Schlägt die Pflichtfeldprüfung einer Aktion fehl, öffnet sich der Tab mit dem ersten fehlenden Feld im Bearbeiten-Modus.
 
 ### 2.5 Bearbeiten und Löschen
-- Bearbeiten gibt es in den Formular-Tabs (Personen, EPA Beratung, Gesuch). Massnahmen und Nachführung sind direkt änderbar.
+- Bearbeiten gibt es in den Formular-Tabs (Personen, EPA Beratung, Gesuch). Massnahmen und Nachführung sind direkt änderbar. Nach abgeschlossener Beratung gilt für die Tabs 1–4 der Schreibschutz (siehe unten).
 - Beim Speichern werden die Pflichtfelder des gewählten Status geprüft.
 - **Löschen** einer EP dürfen **nur Admin**. Alle anderen Rollen sehen weder den Löschen-Link noch den Hinweis. Es ist nur im Tab Personen möglich, erfordert eine Bestätigung und ist **nur solange erlaubt, wie die EPA Beratung noch nicht gestartet wurde** (Prozessschritt «Personen»). Sobald die Beratung läuft oder die EP in einem späteren Schritt steht (EPA Beratung, Massnahmen, Gesuch, Nachführung), kann sie nicht mehr gelöscht werden. Der Löschen-Link wird dann durch einen Hinweis ersetzt. Beim erlaubten Löschen werden die vorhandenen Massnahmen mit gelöscht.
 - **Geplanter Start EPA-Beratung:** Das Feld ist nur eine **Jahresplanung** (Auswahl eines Jahres, kein Datum). Nur **Admin** können es bearbeiten, alle anderen Rollen sehen es schreibgeschützt. Bestehende Datumswerte werden auf das Jahr gekürzt angezeigt. **Annahme (Offene Frage):** Ein geplanter Start gilt als überfällig, sobald das Jahr vorbei ist (ab 1. Januar des Folgejahrs). In den Dummy-Daten ist das Jahr bei jeder Planung gesetzt. Offen ist, ob es ein Pflichtfeld sein soll (beim Anlegen oder ab einem Status), heute ist es keines.
 - **Inhalt des Tabs «Personen»:** Verantwortlichkeit Gemeinde und Berater/in Energieplanung (mit Hinweis-Icon, siehe 4.4). Name, Planungstyp und Gemeinde(n) werden hier nicht mehr angezeigt oder bearbeitet.
-- **Beratende Person nach abgeschlossener Beratung:** Ist die Beratung abgeschlossen (Status «Abschluss», Meilenstein «Beratung abgeschlossen»), dürfen **nur Admin** die beratende Person ändern. Das betrifft **Tab 1 «Personen»** (Berater/in Energieplanung) und **Tab 2 «EPA Beratung»** (Beratungsperson). Alle anderen Rollen sehen die Felder im Bearbeiten-Modus schreibgeschützt mit dem Hinweis «Die Beratung ist abgeschlossen. Nur Admin können dieses Feld ändern.»; beim Speichern bleibt der bisherige Wert erhalten. Vor dem Abschluss gilt keine Einschränkung. **Offene Frage:** Im Tab «Nachführung» (Verantwortliche Personen, 4.4) kann Berater/in Energieplanung weiterhin von allen Rollen mit Zugriff geändert werden. Soll die Sperre auch dort gelten?
+- **Schreibschutz in der Nachführung:** Sobald die Beratung abgeschlossen ist (Status «Abschluss», Meilenstein «Beratung abgeschlossen», Prozessschritt «Nachführung»), sind die **Tabs 1–4 (Personen, EPA Beratung, Massnahmen, Gesuch) für alle ausser Admin schreibgeschützt**. Nur **Admin** können dort noch ändern.
+  - Für Nicht-Admins entfallen: «Bearbeiten», neue Massnahme, Massnahme bearbeiten, löschen, verwerfen, wieder aufnehmen, Status der Massnahme setzen, Geodaten, Massenbearbeitung und CSV-Import.
+  - Erlaubt bleiben: Ansehen, Suchen, Filtern, Sortieren, CSV-Export und das Drucken des Förderabschlussformulars.
+  - Die Tabs zeigen dezent (grau, über dem Inhalt) den Hinweis «Nur Ansicht · Beratung abgeschlossen, Änderungen nur durch Admin».
+  - Ein offenes Bearbeiten-Formular wird verworfen, wenn die angemeldete Person nicht (mehr) bearbeiten darf.
+  - Der Tab **5 «Nachführung»** ist nicht betroffen: Dort bleiben Verantwortliche Personen, Ziele und Massnahmen für alle Rollen mit Zugriff nach Abschnitt 4 bearbeitbar. Diese Änderungen betreffen dieselben Daten wie die Tabs 1–3.
+  - **Offene Frage:** Dazu gehört auch Berater/in Energieplanung. Soll diese im Tab «Nachführung» ebenfalls nur durch Admin änderbar sein? (Früher galt für die beratende Person eine eigene Sperre in Tab 1 und 2, sie ist in dieser Regel aufgegangen.)
+- **«Zuletzt geändert» (Tabs 1–4 und 4.1):** Jeder dieser Tabs zeigt «Zuletzt geändert: dd.MM.yyyy», ohne bisherige Änderung «Noch keine Änderung».
+  - Das Datum wird je Tab geführt und nur gesetzt, wenn sich Daten des Tabs **tatsächlich** ändern. Speichern ohne Änderung zählt nicht.
+  - Es zählt jede Quelle: Formular, Prozessaktion (z. B. «EPA Beratung starten»), Massenbearbeitung, CSV-Import und Änderungen im Tab Nachführung. Das reine Bestätigen in der Nachführung ändert das Datum nicht.
+  - Zuordnung: **Personen:** Verantwortlichkeit Gemeinde, Berater/in Energieplanung. **EPA Beratung:** alle Felder der Beratung inkl. Meilensteine und Ziele. **Massnahmen:** alle Massnahmen. **Gesuch:** Kontoinformationen, Gesuchseingang, Abschluss der Beratung. **Kontrolle:** Gesuchseingang, Gesuchs-Nr., Auszahlungsbetrag, Kommentar.
+  - **Annahme (Prototyp):** Die Ausgangswerte der Dummy-Daten sind aus den Meilensteinen abgeleitet. Ein reiner Statuswechsel ohne Datenänderung in einem Tab zählt nicht. Wer geändert hat, wird nicht angezeigt.
 
 ### 2.6 Gesuch und Kontrolle
 - Kontoinformationen: Kontoinhaber/in, Adresse, IBAN (Pflicht, siehe 2.3), Bankname (optional). Das Konto lautet immer auf die Gemeinde.
@@ -107,7 +118,21 @@ Ja/Nein-Fragen sind ein Umschalter mit drei Zuständen: **Ja**, **Nein**, **Kein
 | Verantwortlichkeit | nein | Auswahl aus den Kontakten |
 | Bemerkungen / aktueller Stand | nein | Freitext |
 
-Zusätzlich: Die **geografische Markierung** (Punkt, Linie, Fläche) wird nur angezeigt. Ein Editor dafür fehlt im Prototyp. Energieträger werden bei Massnahmen **nicht** erfasst (die frühere Tabelle «Energieträger» gibt es nicht mehr).
+Zusätzlich: die **geografische Markierung** (siehe 3.1a). Energieträger werden bei Massnahmen **nicht** erfasst (die frühere Tabelle «Energieträger» gibt es nicht mehr).
+
+### 3.1a Geografische Markierung (Geodaten)
+- Eine Massnahme kann **Punkte und/oder Linien und/oder Flächen** haben, beliebig kombiniert und je beliebig viele (z. B. «2 Punkte, 1 Fläche»). Die Markierung ist optional.
+- Bearbeitet wird sie nur im **Bearbeiten-Modus** der Massnahme (Tab 3), Feld «Geografische Markierung», Knopf **«Geodaten editieren»**. In der Ansicht wird sie nur angezeigt (Text, z. B. «3 Punkte · Emmen», und in der Karte).
+- Im Editor: **neue Objekte einzeichnen** («＋ Punkt», «＋ Linie», «＋ Fläche», Linie bzw. Fläche Stützpunkt für Stützpunkt), **bestehende ändern** (verschieben, Stützpunkte ziehen, einfügen, entfernen) und **Objekte löschen**. Die anderen Massnahmen bleiben abgeschwächt sichtbar. Ist nur die Datenansicht offen, wechselt die Ansicht auf Karte und Daten.
+- Flächen dürfen sich nicht selbst schneiden.
+- **Speichern der Geodaten:** Im Editor gibt es **«Geodaten speichern»** und **«Verwerfen»**. Bei einer bestehenden Massnahme speichert «Geodaten speichern» sofort, ein späteres «Abbrechen» des Formulars macht das nicht rückgängig. Bei einer **neuen** Massnahme heisst der Knopf **«Übernehmen»**, gespeichert wird erst mit «Speichern» der Massnahme. «Verwerfen» stellt den Stand vor dem Öffnen des Editors wieder her. Es gibt bewusst **kein automatisches Speichern** nach jeder Änderung (kein Rückgängig, keine halbfertigen Geometrien). Werden alle Objekte gelöscht und gespeichert, hat die Massnahme keine Markierung mehr.
+- **Rückfrage beim Verlassen:** Sind Geodaten geändert und nicht gespeichert und man verlässt das Formular (andere Massnahme, neue Massnahme, anderer Tab, Zurück-Link, «Abbrechen», Benutzerwechsel u. a.), fragt das System: «Geodaten speichern», «Verwerfen» oder «Weiter bearbeiten». Bei einer neuen Massnahme (nur solange der Editor offen ist) gibt es nur «Verwerfen» und «Weiter bearbeiten». Beim Schliessen oder Neuladen der Seite warnt der Browser.
+- **Hinweis / Lücke:** Die «Zurück»-Taste des Browsers löst keine Rückfrage aus.
+- Solange das Formular offen ist, führt ein Klick auf eine Massnahme in der Karte nicht weg (Hinweis «Bitte die Massnahme zuerst speichern oder abbrechen»).
+- Die Gemeinde der Markierung wird aus der Lage des ersten Objekts bestimmt (sonst bleibt die bisherige bzw. die erste Gemeinde der Planung).
+- Altdaten der Art «Kurve» werden wie eine Linie bearbeitet und behalten die Bezeichnung «Kurve», solange die Massnahme nur Linien hat.
+- Der Filter «Massnahmen (Punkte/Linien/Flächen)» im Karteninhalt wirkt je Objekt.
+- **Offene Fragen:** Muss die Markierung innerhalb der Gemeinde(n) der Planung liegen (heute keine Prüfung)? Soll die Markierung auch in der Prüfkarte der Nachführung bearbeitbar sein (heute nicht)?
 
 ### 3.2 Validierung beim Speichern
 - Alle Pflichtfelder werden geprüft. Fehler erscheinen direkt unter dem Feld (rot) mit einer Meldung. Der Cursor springt ins erste fehlerhafte Feld. Die Fehlermarkierung verschwindet, sobald das Feld geändert wird.
@@ -128,7 +153,12 @@ Er wird beim Speichern neu berechnet. Im Formular aktualisiert er sich live.
 - Reporting «hohes Budget»: Budget **über 100'000 CHF** (strikt grösser).
 
 ### 3.5 Status der Massnahme
-**Geplant → Umsetzung → Abschluss**, zusätzlich **Verworfen**. Der Status kann im Stepper der Massnahme jederzeit gesetzt werden (auch rückwärts), ohne weitere Bedingung. «Verworfen» setzt man über «Massnahme verwerfen» (mit Bestätigung), zurück geht es mit «Wieder aufnehmen» (Status «Geplant»). Eine verworfene Massnahme bleibt in der Liste und im Protokoll erhalten. In den Dropdowns (z. B. Prüfkarte der Nachführung, Massenbearbeitung, Filter) ist «Verworfen» ebenfalls wählbar. Eine neue Massnahme startet immer als **Geplant**.
+**Geplant → Umsetzung → Abschluss**, zusätzlich **Verworfen**.
+
+**Status nur im Bearbeiten-Modus ändern (Tab 3 «Massnahmen»):** In der Ansicht einer Massnahme steht der Status nur als farbige Markierung neben dem Namen. Erst nach «Bearbeiten» gibt es das Feld **«Status»** (direkt nach dem Namen): ein Umschalter mit Geplant, Umsetzung, Abschluss und abgesetzt **Verworfen**. Jeder Wert ist frei wählbar (auch rückwärts, ohne weitere Bedingung). Verwerfen heisst «Verworfen» wählen, wieder aufnehmen heisst einen anderen Status wählen. Eine eigene Bestätigung gibt es nicht. Die Änderung wird wie die übrigen Felder erst mit **«Speichern»** übernommen, «Abbrechen» verwirft sie. Beim Erfassen einer neuen Massnahme gibt es das Feld nicht (Status «Geplant»).
+- Ausnahmen: die Massenbearbeitung (3.6) und die Prüfkarte in der Nachführung (4.3), die selbst ein Bearbeitungskontext ist. **Offene Frage:** Soll die Massenbearbeitung des Status ebenfalls eingeschränkt werden?
+
+ Eine verworfene Massnahme bleibt in der Liste und im Protokoll erhalten. In den Dropdowns (z. B. Prüfkarte der Nachführung, Massenbearbeitung, Filter) ist «Verworfen» ebenfalls wählbar. Eine neue Massnahme startet immer als **Geplant**.
 
 **«Beendet»** heisst Abschluss oder Verworfen. Beendete Massnahmen werden nicht auf überfällige Fälligkeit überwacht (Report «Überfällige Massnahmen», Warnungen) und sind in der Nachführung nur prüfpflichtig, wenn sie neu oder geändert sind. Ein Fälligkeitsdatum in der Vergangenheit ist bei ihnen erlaubt.
 
@@ -282,13 +312,16 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 
 | Rolle | Sieht | Besonderheiten |
 |---|---|---|
-| **Admin** (Kanton) | alle Energieplanungen | Tab «Kontrolle», Tab «Zugriffsverwaltung», Energieplanung löschen (2.5), geplanter Start EPA-Beratung (2.5), beratende Person nach abgeschlossener Beratung ändern (2.5) |
-| **Energieberater/in** | Energieplanungen der ihr freigeschalteten Gemeinden | kein Kontrolle-, kein Zugriffsverwaltung-Tab |
+| **Admin** (Kanton) | alle Energieplanungen | Tab «Kontrolle», Tab «Zugriffsverwaltung», Energieplanung löschen (2.5), geplanter Start EPA-Beratung (2.5), Tabs 1–4 nach abgeschlossener Beratung bearbeiten (2.5) |
+| **Energieberater/in** | Energieplanungen der ihr freigeschalteten Gemeinden | kein Kontrolle-, kein Zugriffsverwaltung-Tab; nach abgeschlossener Beratung Tabs 1–4 nur lesen (2.5) |
 | **Gemeinde** | Energieplanung der eigenen Gemeinde(n) | wie Energieberater/in |
 | *(keine Rolle)* = Kein Zugriff | nichts | Person kann sich nicht anmelden bzw. sieht keine EP |
 
 - **Kombination von Rollen:** Die Rechte werden vereinigt. Sobald die Person **Admin** ist, sieht sie alle Energieplanungen und hat Kontrolle- und Zugriffsverwaltung-Tab, unabhängig von den anderen Rollen. Die Gemeindeliste einer Person gilt gemeinsam für ihre Rollen Gemeinde und Energieberater/in (es gibt keine Gemeindeliste pro Rolle).
 - Eine regionale EP ist sichtbar, wenn mindestens eine ihrer Gemeinden freigeschaltet ist.
+- **Karte:** Die geografischen Markierungen der Massnahmen sieht man nur in der Detailansicht einer Planung, die man sehen darf. Eine nicht berechtigte Planung lässt sich auch über einen Link (URL) nicht öffnen, die Ansicht fällt auf die Liste zurück.
+  - Die **Fachlayer** (Indikatoren, Massnahmengebiete, Gebiete mit Koordinationsbedarf, Gas- und thermische Netze) sind kantonale Grundlagen und **für alle sichtbar**, ohne Einschränkung (Entscheid Fachbereich, 2026-11-30).
+  - «Planungsstand» und «Planungsebene regional/kommunal» zeigen wie bisher die Gemeinden der sichtbaren Planungen und werden nach einem Benutzerwechsel neu aufgebaut.
 - **Standardzuweisung** (aus der Kontaktliste, jeweils genau eine Rolle): `@lu.ch`-Kontakte ohne Gemeindebezug = Admin. Gemeindekontakte = Gemeinde für ihre Gemeinde. Externe Fachpersonen = Energieberater/in für alle Gemeinden, in denen sie als Beratungsperson oder Berater/in eingetragen sind, sonst keine Rolle.
 - **Zugriffsverwaltung** (nur Admin): Rollen per Kontrollkästchen (mehrere möglich) und Gemeinden pro Person. Ist **Energieberater/in** oder **Gemeinde** gewählt, ist mindestens **eine** Gemeinde Pflicht. Nur Admin: keine Gemeindeliste. Keine Rolle gewählt = Kein Zugriff.
 - Liste sortierbar nach Person, Organisation, Rolle und Gemeinden (Klick auf die Spaltenüberschrift wechselt auf-/absteigend). Standard: **Person A–Z** (nach «Vorname Nachname»). Leere Werte stehen immer am Schluss.
@@ -328,16 +361,24 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 4. Keine Abhängigkeitsprüfungen beim Löschen von EP und Massnahmen (2.5, 3.7). Beim Löschen von Kontakten gibt es sie (5).
 5. Keine Format-/Eindeutigkeitsprüfung bei E-Mail (Kontakte) und Gesuchs-Nr. von Hand (2.6, 5).
 6. Rollenprüfung nur im Frontend (6).
-7. Geografische Markierungen der Massnahmen sind nur lesbar, es gibt keinen Editor.
+7. Geografische Markierung: keine Prüfung, ob sie innerhalb der Gemeinde(n) der Planung liegt. In der Prüfkarte der Nachführung nicht bearbeitbar (3.1a).
 8. Parallele Bearbeitung der Nachführung: nur Hinweis auf die zuletzt bearbeitende Person, keine Konflikterkennung. Produktiv klären, wie bei exakt gleichzeitigem Speichern vorzugehen ist (4.4).
 9. Geplanter Start der EPA-Beratung (nur Jahr): ob Pflichtfeld und ab wann «überfällig» gilt, fachlich bestätigen (2.5).
-10. Sperre der beratenden Person nach abgeschlossener Beratung gilt in Tab 1 und 2, nicht im Tab Nachführung. Klären, ob sie auch dort gelten soll (2.5, 4.4).
+10. Nach abgeschlossener Beratung sind die Tabs 1–4 für Nicht-Admins gesperrt, der Tab Nachführung nicht. Klären, ob Berater/in Energieplanung auch dort nur durch Admin änderbar sein soll (2.5, 4.4).
+11. Massenbearbeitung kann den Status von Massnahmen ohne Bearbeiten-Modus ändern. Klären, ob das so bleiben soll (3.5, 3.6).
 
 ---
 
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-11-30 | Geodaten: Knöpfe «Geodaten speichern» bzw. «Übernehmen» und «Verwerfen» statt «Fertig», Rückfrage beim Verlassen mit ungespeicherten Geodaten, kein Autosave (Abschnitt 3.1a). |
+| 2026-11-30 | Rollen/Karte: Massnahmen-Markierungen nur in berechtigten Planungen, nicht berechtigte Planung auch per URL nicht aufrufbar. Fachlayer bleiben für alle sichtbar (Entscheid Fachbereich) (Abschnitt 6). |
+| 2026-11-30 | Geodaten: «Fertig» speichert die Geodaten einer bestehenden Massnahme sofort; Klick auf eine Massnahme in der Karte verlässt das Formular nicht mehr (Abschnitt 3.1a). |
+| 2026-11-30 | Massnahmen: Geodaten-Editor im Bearbeiten-Modus (einzeichnen, ändern, löschen; Punkte, Linien und Flächen kombinierbar; Übernahme mit «Speichern»). Knopf «Geodaten» in der Ansicht entfernt (Abschnitte 3.1, 3.1a, 9). |
+| 2026-11-30 | Massnahmen: Stepper, «Massnahme verwerfen» und «Wieder aufnehmen» ersetzt durch das Feld «Status» im Bearbeiten-Modus (Umschalter inkl. «Verworfen», ohne eigene Bestätigung). In der Ansicht Status als Markierung neben dem Namen (Abschnitt 3.5). |
+| 2026-11-30 | Massnahmen: Status (Stepper), «Verwerfen» und «Wieder aufnehmen» nur noch im Bearbeiten-Modus, Übernahme mit «Speichern» (Abschnitt 3.5, Offene Punkte Nr. 11). |
+| 2026-11-30 | Nach abgeschlossener Beratung sind die Tabs 1–4 für alle ausser Admin schreibgeschützt (ersetzt die Sperre nur der beratenden Person). Tabs 1–4.1 zeigen «Zuletzt geändert» (Abschnitte 2.5, 6, 9). |
 | 2026-11-23 | Bisherige Nachführungen: Statt des Änderungsvergleichs wird pro Nachführung der damalige Stand (Personen, Ziele, Massnahmen) angezeigt. Zusammenfassung «Seit der letzten Nachführung» und Änderungszahlen (Liste, Zeitleiste) entfernt, Entscheid Product Owner (Abschnitte 4.3, 4.4). |
 | 2026-11-23 | Planungstyp ist nach dem Erfassen unveränderlich (auch für Admin), Hinweis im Dialog «Neue Energieplanung» (Abschnitt 2.1). |
 | 2026-11-23 | Nach abgeschlossener Beratung dürfen nur Admin die beratende Person ändern (Tab Personen: Berater/in Energieplanung, Tab EPA Beratung: Beratungsperson). Löschen einer EP nur durch Admin in der Rollentabelle ergänzt. Offener Punkt Nr. 10 (Abschnitte 2.5, 6, 9). |

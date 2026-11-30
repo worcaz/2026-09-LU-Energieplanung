@@ -1621,3 +1621,77 @@ th[data-psort], th[data-rsort], th[data-csort], th[data-sort], th[data-zsort], .
   .nfp-nav{width:100%;}
   .nfp-nav .btn{flex:1; justify-content:center;}
 }
+
+/* Tabs 1–4.1: «Zuletzt geändert» und Hinweis auf Schreibschutz */
+.tab-info{display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; margin:-6px 0 10px; font-size:12px; color:var(--gray-500);}
+.subtab-content > .pruefung-banner, .subtab-content > .process-label{margin:0 0 20px;}
+.tab-info:empty{display:none;}
+.tab-info-lock{display:inline-flex; align-items:center; gap:5px;}
+.tab-info-lock svg{width:13px; height:13px; fill:currentColor; flex:none;}
+.tab-info-date{margin-left:auto; white-space:nowrap;}
+.stepper.is-readonly .step{cursor:default;}
+.stepper.is-readonly .step:hover .step-circle{transform:none; box-shadow:none;}
+.stepper.is-readonly .step.current:hover .step-circle{box-shadow:inset 0 0 0 2px #fff;}
+.stepper.is-readonly .step:not(.current):hover .step-label{color:var(--text);}
+
+/* Nachführung: erledigte Schritte 1–4 (und 4.1) hinter «✓ Beratung abgeschlossen ▾», aufgeklappt klein und grau; Schritt 5 im Fokus */
+.subtab-gruppe{display:inline-flex; align-items:center; gap:6px; align-self:center; margin:0 6px 0 0; padding:4px 8px; border:none; border-radius:var(--radius); background:transparent; font:inherit; font-size:12.5px; color:var(--gray-500); white-space:nowrap; cursor:pointer;}
+.subtab-gruppe:hover{background:var(--gray-50); color:var(--blue-primary);}
+.subtab-gruppe-check{display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; border:1px solid var(--gray-300);}
+.subtab-gruppe-check svg{width:10px; height:10px; fill:currentColor;}
+.subtab-gruppe-pfeil{font-size:10px;}
+.subtab-btn.is-past{font-size:12.5px; color:var(--gray-500); gap:5px; margin-right:0; padding-left:5px; padding-right:5px;}
+.subtab-btn.is-past:not(.active) .subtab-label .lbl-full{display:none;}
+.subtab-btn.is-past:not(.active) .subtab-label .lbl-short{display:inline;}
+.subtab-btn.is-past .subtab-nr, .subtab-btn.is-past .subtab-nr.nr-done{width:16px; height:16px; font-size:9px; background:transparent; color:var(--gray-500); border:1px solid var(--gray-300);}
+.subtab-btn.is-past .subtab-nr.nr-sub{width:auto; min-width:22px; padding:0 3px;}
+.subtab-btn.is-past .subtab-nr svg{width:10px; height:10px; fill:currentColor;}
+.subtab-btn.is-past:hover{color:var(--blue-primary);}
+.subtab-btn.is-past.active, .subtab-btn.is-past.active .subtab-nr{color:var(--blue-primary); border-color:var(--blue-primary);}
+.subtab-btn.is-focus{margin-left:8px; padding-left:14px; border-left:1px solid var(--gray-200);}
+
+/* Massnahme: Status als Pill im Kopf (Ansicht) und als Umschalter im Formular */
+.md-panel-header h3 .status-pill{margin-left:6px; vertical-align:2px; font-size:11.5px;}
+.status-switch{container-type:inline-size;}
+.status-switch .tri-switch{display:flex; flex-wrap:nowrap; width:100%; max-width:440px; box-sizing:border-box;}
+.status-switch .tri-opt{flex:1 1 auto; padding:7px 8px; font-size:13px; text-align:center;}
+.status-sep{flex:none; width:1px; margin:5px 4px; background:var(--gray-300);}
+.status-switch .tri-opt.seg-verworfen:not(.active){color:var(--gray-500);}
+.tri-opt.seg-verworfen.active{color:var(--red-dark);}
+/* Schmal: Status-Umschalter als 2×2-Raster, damit nichts abgeschnitten wird */
+@container (max-width: 340px){
+  .status-switch .tri-switch{display:grid; grid-template-columns:1fr 1fr; gap:2px;}
+  .status-switch .status-sep{display:none;}
+  .status-switch .tri-opt{padding:7px 6px;}
+}
+
+/* Geodaten-Editor im Formular «Massnahme bearbeiten» */
+.geo-zu{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px;}
+.geo-text{font-size:13.5px; color:var(--text);}
+.geo-geaendert{display:block; font-size:12px; color:var(--blue-primary);}
+.geo-offen{container-type:inline-size; padding:12px; border:1px solid #cfe3f3; border-radius:var(--radius); background:var(--blue-light-bg); display:flex; flex-direction:column; gap:10px;}
+.geo-kopf{display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 10px;}
+.geo-titel{font-size:13px; font-weight:700; color:var(--navy, var(--text));}
+.geo-kopf .geo-text{font-size:12.5px; color:var(--gray-600);}
+.geo-tools{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px;}
+.geo-tool{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-width:0; padding:8px 4px; border:1px solid #cfe3f3; border-radius:var(--radius); background:#fff; color:var(--gray-700); font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; transition:background .12s, border-color .12s, color .12s;}
+.geo-tool svg{width:20px; height:20px; color:var(--blue-primary);}
+.geo-tool span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;}
+.geo-tool:hover{border-color:var(--blue-primary); color:var(--blue-primary);}
+.geo-tool.is-active{background:var(--blue-primary); border-color:var(--blue-primary); color:#fff;}
+.geo-tool.is-active svg{color:#fff;}
+.geo-tool-loeschen svg{color:var(--gray-500);}
+.geo-tool-loeschen:hover, .geo-tool-loeschen:hover svg{border-color:var(--red); color:var(--red-dark);}
+.geo-tool-loeschen.is-active{background:#fdecec; border-color:#f3b8b8; color:var(--red-dark);}
+.geo-tool-loeschen.is-active svg{color:var(--red-dark);}
+.geo-hilfe{margin:0; font-size:12px; line-height:1.45; color:var(--gray-600);}
+.geo-fuss{display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px;}
+@container (max-width: 300px){
+  .geo-tools{grid-template-columns:repeat(2, minmax(0, 1fr));}
+  .geo-tool{flex-direction:row; justify-content:flex-start; padding:7px 8px;}
+}
+/* Geodaten-Editor aktiv: nur die bearbeiteten Objekte und die Editier-Griffe sind in der Karte bedienbar */
+.geo-edit-aktiv .leaflet-pane path.leaflet-interactive:not(.geo-edit-obj){pointer-events:none;}
+.geo-edit-aktiv .leaflet-pane:not(.leaflet-geoEditPane-pane):not(.leaflet-marker-pane) > canvas,
+.geo-edit-aktiv .leaflet-pane:not(.leaflet-marker-pane) .leaflet-marker-icon.leaflet-interactive{pointer-events:none;}   /* Fachlayer (Canvas) und deren Symbole fangen sonst die Klicks ab */
+.geo-edit-aktiv .leaflet-tooltip-pane{display:none;}
