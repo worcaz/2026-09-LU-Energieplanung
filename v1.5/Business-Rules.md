@@ -122,17 +122,18 @@ Zusätzlich: die **geografische Markierung** (siehe 3.1a). Energieträger werden
 
 ### 3.1a Geografische Markierung (Geodaten)
 - Eine Massnahme kann **Punkte und/oder Linien und/oder Flächen** haben, beliebig kombiniert und je beliebig viele (z. B. «2 Punkte, 1 Fläche»). Die Markierung ist optional.
-- Bearbeitet wird sie nur im **Bearbeiten-Modus** der Massnahme (Tab 3), Feld «Geografische Markierung», Knopf **«Geodaten editieren»**. In der Ansicht wird sie nur angezeigt (Text, z. B. «3 Punkte · Emmen», und in der Karte).
+- Bearbeitet wird sie im **Bearbeiten-Modus** der Massnahme (Tab 3) und in der **Prüfkarte der aktiven Nachführung** (Tab 5, siehe 4.3), jeweils im Feld «Geografische Markierung» mit dem Knopf **«Geodaten editieren»**. In der Ansicht wird sie nur angezeigt (Text, z. B. «3 Punkte · Emmen», und in der Karte).
 - Im Editor: **neue Objekte einzeichnen** («＋ Punkt», «＋ Linie», «＋ Fläche», Linie bzw. Fläche Stützpunkt für Stützpunkt), **bestehende ändern** (verschieben, Stützpunkte ziehen, einfügen, entfernen) und **Objekte löschen**. Die anderen Massnahmen bleiben abgeschwächt sichtbar. Ist nur die Datenansicht offen, wechselt die Ansicht auf Karte und Daten.
 - Flächen dürfen sich nicht selbst schneiden.
 - **Speichern der Geodaten:** Im Editor gibt es **«Geodaten speichern»** und **«Verwerfen»**. Bei einer bestehenden Massnahme speichert «Geodaten speichern» sofort, ein späteres «Abbrechen» des Formulars macht das nicht rückgängig. Bei einer **neuen** Massnahme heisst der Knopf **«Übernehmen»**, gespeichert wird erst mit «Speichern» der Massnahme. «Verwerfen» stellt den Stand vor dem Öffnen des Editors wieder her. Es gibt bewusst **kein automatisches Speichern** nach jeder Änderung (kein Rückgängig, keine halbfertigen Geometrien). Werden alle Objekte gelöscht und gespeichert, hat die Massnahme keine Markierung mehr.
 - **Rückfrage beim Verlassen:** Sind Geodaten geändert und nicht gespeichert und man verlässt das Formular (andere Massnahme, neue Massnahme, anderer Tab, Zurück-Link, «Abbrechen», Benutzerwechsel u. a.), fragt das System: «Geodaten speichern», «Verwerfen» oder «Weiter bearbeiten». Bei einer neuen Massnahme (nur solange der Editor offen ist) gibt es nur «Verwerfen» und «Weiter bearbeiten». Beim Schliessen oder Neuladen der Seite warnt der Browser.
 - **Hinweis / Lücke:** Die «Zurück»-Taste des Browsers löst keine Rückfrage aus.
+- **In der Nachführung** gilt derselbe Editor, auch für eine dort neu erfasste Massnahme («Geodaten speichern» speichert sofort). Gespeicherte Geodaten setzen die Massnahme wie jede Änderung auf **«noch nicht bestätigt»**; eine beendete Massnahme wird dadurch prüfpflichtig. Die Rückfrage erscheint beim Wechsel der Massnahme oder des Bereichs, beim Bestätigen, Abschliessen, Importieren und beim Verlassen des Tabs. Solange der Editor offen ist, wählt ein Klick auf eine andere Massnahme in der Karte diese nicht an (Hinweis). In der ruhenden Übersicht sind Geodaten nicht bearbeitbar.
 - Solange das Formular offen ist, führt ein Klick auf eine Massnahme in der Karte nicht weg (Hinweis «Bitte die Massnahme zuerst speichern oder abbrechen»).
 - Die Gemeinde der Markierung wird aus der Lage des ersten Objekts bestimmt (sonst bleibt die bisherige bzw. die erste Gemeinde der Planung).
 - Altdaten der Art «Kurve» werden wie eine Linie bearbeitet und behalten die Bezeichnung «Kurve», solange die Massnahme nur Linien hat.
 - Der Filter «Massnahmen (Punkte/Linien/Flächen)» im Karteninhalt wirkt je Objekt.
-- **Offene Fragen:** Muss die Markierung innerhalb der Gemeinde(n) der Planung liegen (heute keine Prüfung)? Soll die Markierung auch in der Prüfkarte der Nachführung bearbeitbar sein (heute nicht)?
+- **Offene Fragen:** Muss die Markierung innerhalb der Gemeinde(n) der Planung liegen (heute keine Prüfung)? Soll der gespeicherte Stand einer Nachführung auch die Geodaten enthalten (heute nicht, deshalb auch kein Hinweis «geändert seit …»)?
 
 ### 3.2 Validierung beim Speichern
 - Alle Pflichtfelder werden geprüft. Fehler erscheinen direkt unter dem Feld (rot) mit einer Meldung. Der Cursor springt ins erste fehlerhafte Feld. Die Fehlermarkierung verschwindet, sobald das Feld geändert wird.
@@ -244,7 +245,7 @@ Bei Altdaten ohne gespeicherten Stand steht «Zu dieser Nachführung sind keine 
 - Drei Kacheln mit **Bestätigungsstand** («✓ Bestätigt» bzw. «Zu prüfen»): Verantwortliche Personen, Ziele, Massnahmen (x von y bestätigt, überfällige in Rot). Darunter ist immer genau ein Bereich offen. Vorbelegt ist der erste noch nicht bestätigte Bereich. Nach dem Bestätigen eines Bereichs springt die Auswahl automatisch zum nächsten offenen. Ein Klick auf die offene Kachel schliesst sie.
 - Die Regeln zum Prüfen und Bestätigen sowie zum Abschliessen bleiben wie in 4.4. «Nachführung abschliessen» (Fusszeile) ist erst aktiv, wenn alle drei Bereiche bestätigt sind.
 
-**Prüfung der Massnahmen in der aktiven Nachführung:** Der Benutzer muss jede zu prüfende Massnahme mit **allen Feldern** ansehen und **ausdrücklich bestätigen**. Das Frontend stellt das so sicher:
+**Prüfung der Massnahmen in der aktiven Nachführung:** Die Prüfkarte enthält auch die geografische Markierung, die dort editiert werden kann (3.1a). Der Benutzer muss jede zu prüfende Massnahme mit **allen Feldern** ansehen und **ausdrücklich bestätigen**. Das Frontend stellt das so sicher:
 - Die Kachel «Massnahmen» zeigt eine kompakte Liste (Markierung ✓ bestätigt, ! Fälligkeit überfällig, leer = noch zu prüfen) und darunter eine **Prüfkarte** der gewählten Massnahme mit allen Feldern auf einmal: Name, ES-Nr., Massnahme aus EPA, Beschreibung, Handlungsfeld, Aktivitätsbereich, Priorität, Prozessstatus, Start, Fälligkeit, Umsetzungszeitraum (berechnet), Budget, Verantwortlichkeit, Bemerkungen. Es gibt kein Aufklappen mehr. Mit «Vorherige/Nächste» oder per Klick auf die Liste wechselt man die Massnahme (die Seite scrollt zur Prüfkarte). Die Liste ist nach ID, Name, Prozessstatus und Fälligkeit sortierbar (Klick auf die Spaltenüberschrift wechselt auf-/absteigend, leere Fälligkeiten stehen am Schluss); «Vorherige/Nächste» und «Bestätigen und weiter» folgen der gewählten Sortierung. Der Zähler «überfällig» an der Kachel gilt nach derselben Regel wie die rote Markierung (Fälligkeit vor heute, Status nicht beendet).
 - Eine Massnahme gilt nur nach Klick auf «Geprüft, bestätigen» als bestätigt. Es gibt **keine** automatische Bestätigung durch Anklicken, Ändern, CSV-Import oder «Alle bestätigen» (entfernt). Nach dem Bestätigen springt die Ansicht zur nächsten noch offenen Massnahme.
 - Beim Bestätigen werden die Angaben geprüft wie im Massnahmenformular: Pflichtfelder (Name, Beschreibung, Massnahme aus EPA, Handlungsfeld, Aktivitätsbereich, Start, Fälligkeit, Budget), gültige Daten, Fälligkeit nach dem Start, Budget als ganze Zahl. Fehler werden am Feld angezeigt, und die Massnahme bleibt offen.
@@ -361,7 +362,7 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 4. Keine Abhängigkeitsprüfungen beim Löschen von EP und Massnahmen (2.5, 3.7). Beim Löschen von Kontakten gibt es sie (5).
 5. Keine Format-/Eindeutigkeitsprüfung bei E-Mail (Kontakte) und Gesuchs-Nr. von Hand (2.6, 5).
 6. Rollenprüfung nur im Frontend (6).
-7. Geografische Markierung: keine Prüfung, ob sie innerhalb der Gemeinde(n) der Planung liegt. In der Prüfkarte der Nachführung nicht bearbeitbar (3.1a).
+7. Geografische Markierung: keine Prüfung, ob sie innerhalb der Gemeinde(n) der Planung liegt. Geodaten sind nicht Teil des gespeicherten Stands einer Nachführung (3.1a).
 8. Parallele Bearbeitung der Nachführung: nur Hinweis auf die zuletzt bearbeitende Person, keine Konflikterkennung. Produktiv klären, wie bei exakt gleichzeitigem Speichern vorzugehen ist (4.4).
 9. Geplanter Start der EPA-Beratung (nur Jahr): ob Pflichtfeld und ab wann «überfällig» gilt, fachlich bestätigen (2.5).
 10. Nach abgeschlossener Beratung sind die Tabs 1–4 für Nicht-Admins gesperrt, der Tab Nachführung nicht. Klären, ob Berater/in Energieplanung auch dort nur durch Admin änderbar sein soll (2.5, 4.4).
@@ -372,6 +373,7 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-11-30 | Nachführung: Geodaten der Massnahmen in der Prüfkarte editierbar; Speichern setzt auf «noch nicht bestätigt» (Abschnitte 3.1a, 4.3, 9). |
 | 2026-11-30 | Geodaten: Knöpfe «Geodaten speichern» bzw. «Übernehmen» und «Verwerfen» statt «Fertig», Rückfrage beim Verlassen mit ungespeicherten Geodaten, kein Autosave (Abschnitt 3.1a). |
 | 2026-11-30 | Rollen/Karte: Massnahmen-Markierungen nur in berechtigten Planungen, nicht berechtigte Planung auch per URL nicht aufrufbar. Fachlayer bleiben für alle sichtbar (Entscheid Fachbereich) (Abschnitt 6). |
 | 2026-11-30 | Geodaten: «Fertig» speichert die Geodaten einer bestehenden Massnahme sofort; Klick auf eine Massnahme in der Karte verlässt das Formular nicht mehr (Abschnitt 3.1a). |

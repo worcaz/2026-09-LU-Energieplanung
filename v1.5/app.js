@@ -2324,6 +2324,7 @@ function nfPruefAuswahl(p) {
 
 function renderNachfuehrungPruefKarte(p, m, liste) {
   const nf = nfState(p), zp = nfZuPruefen(p), inZp = zp.some(x => x.id === m.id);
+  if (!geoEdit) state.mfGeo = undefined;   // kein Geodaten-Entwurf aus dem Massnahmenformular in die Prüfkarte übernehmen
   const err = (state.nfFehler && state.nfFehler[m.id]) || {};
   const ok = !inZp || (!!nf.massnahmen[m.id] && !nfIstUeberfaellig(m));
   const idx = liste.findIndex(x => x.id === m.id);
@@ -2366,6 +2367,7 @@ function renderNachfuehrungPruefKarte(p, m, liste) {
       feld('budget', 'Budget in CHF', budget, true) +
       feld('verantwortlichkeit', 'Verantwortlichkeit', person, false, true) +
       feld('bemerkungen', 'Bemerkungen / aktueller Stand', area('bemerkungen', 2), false, true) +
+      '<div class="nfp-field is-wide"><label>Geografische Markierung</label><div id="geo-editor">' + geoEditorHtml(p, m) + '</div></div>' +
     '</div>' +
     '<div class="nfp-fuss"><div class="nfp-nav">' +
       '<button type="button" class="btn btn-outline btn-sm" data-nfp-nav="' + att(vorher || '') + '"' + (vorher ? '' : ' disabled') + '>← Vorherige</button>' +
@@ -2613,7 +2615,7 @@ function bindPlanungNachfuehrungTab(p) {
   $panel.querySelectorAll('[data-nf-prow]').forEach(tr => {
     tr.tabIndex = 0; tr.setAttribute('role', 'button'); tr.title = 'Details anzeigen';
     tr.addEventListener('click', () => waehle(tr.dataset.nfProw));
-    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); waehle(tr.dataset.nfProw); } });
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tr.click(); } });
   });
   $panel.querySelectorAll('[data-nfp-nav]').forEach(b => b.addEventListener('click', () => { if (!b.dataset.nfpNav) return; waehle(b.dataset.nfpNav); }));
   $panel.querySelectorAll('[data-nf-sort]').forEach(th => th.addEventListener('click', () => {
@@ -2671,7 +2673,8 @@ function bindPlanungNachfuehrungTab(p) {
       if (state.nfFehler[id]) delete state.nfFehler[id][key];
       nf.beruehrt[id] = true; nf.massnahmen[id] = false; nfBearbeitet(p);
       // Beendete Massnahme wird durch die Änderung prüfpflichtig (z. B. Status auf «Umsetzung»): Karte neu aufbauen, damit «Bestätigen» sofort erscheint
-      if (!warZuPruefen) { state.nfPruefId = id; rerender(); return; }
+      // Bei offenem Geodaten-Editor nicht neu aufbauen (die ungespeicherten Geodaten gingen verloren), siehe geoKarteNachziehen
+      if (!warZuPruefen && !geoEdit) { state.nfPruefId = id; rerender(); return; }
       nfRefresh(p, id);
     });
   });
@@ -2699,6 +2702,9 @@ function bindPlanungNachfuehrungTab(p) {
     toast(id + ' wurde verworfen.');
     rerender();
   });
+  // Geodaten der Massnahme in der Prüfkarte (gleicher Editor wie im Massnahmenformular)
+  const geoM = document.getElementById('nfp-karte') ? findMassnahme(p, nfPruefAuswahl(p)) : null;
+  if (geoM) bindGeoEditor(p, geoM);
   // Bestätigen: alle Angaben müssen gültig sein, sonst bleibt die Massnahme offen und die Fehler werden angezeigt
   const ok = document.getElementById('btn-nfp-ok');
   if (ok) ok.addEventListener('click', () => {
@@ -4952,6 +4958,20 @@ const GEO_ARTEN = ['Punkt', 'Linie', 'Fläche'];
 const GEO_FORM = { Punkt: 'CircleMarker', Linie: 'Line', 'Fläche': 'Polygon' };
 const GEO_STIL = { pane: 'geoEditPane', color: '#0b5cad', weight: 4, opacity: 1, fillColor: '#2f80d1', fillOpacity: 0.3, className: 'geo-edit-obj' };
 const GEO_PUNKT_STIL = { pane: 'geoEditPane', className: 'geo-edit-obj', radius: 8, color: '#fff', weight: 2, opacity: 1, fillColor: '#0b5cad', fillOpacity: 1 };
+// Prüfkarte der Nachführung: offener Editor gehört zur dort gewählten Massnahme
+const geoInNachfuehrung = () => state.tab === 'planungen' && state.view === 'detail' && state.planungTab === 'nachfuehrung';
+// Wurde eine beendete Massnahme durch eine Änderung prüfpflichtig, fehlt der Prüfkarte noch «Bestätigen»: nach dem Schliessen
+// des Editors neu aufbauen (verzögert, damit ein wiederholter Klick aus der Rückfrage zuerst ankommt)
+function geoKarteNachziehen(p) {
+  if (!geoInNachfuehrung()) return;
+  setTimeout(() => {
+    if (geoEdit || !geoInNachfuehrung() || !document.getElementById('nfp-karte') || document.getElementById('btn-nfp-ok')) return;
+    if (!nfZuPruefen(p).some(x => x.id === nfPruefAuswahl(p))) return;
+    const sc = document.querySelector('.panel-content'), top = sc ? sc.scrollTop : 0;
+    renderPlanungDetail();
+    const sc2 = document.querySelector('.panel-content'); if (sc2) sc2.scrollTop = top;
+  });
+}
 // Aktueller Stand für das Formular: Entwurf, sonst gespeicherter Wert
 function geoEntwurf(m) { return state.mfGeo !== undefined ? state.mfGeo : (m && m.geometrie && m.geometrie.geometry ? m.geometrie : null); }
 function geoText(m) { const g = geoEntwurf(m); return g ? geometrieText({ geometrie: g }) : 'Keine Markierung'; }
@@ -5088,11 +5108,18 @@ function geoSpeichern(p, m) {
   m.geometrie = state.mfGeo;
   stempleAenderungen(p, vorher);
   state.mfGeo = undefined;
+  if (geoInNachfuehrung()) {   // wie jede Änderung in der Prüfkarte: wieder «noch nicht bestätigt»
+    const nf = nfState(p);
+    nf.beruehrt[m.id] = true; nf.massnahmen[m.id] = false; nfBearbeitet(p);
+    state.nfPruefId = m.id;
+    nfRefresh(p, m.id);
+  }
   toast('Geodaten wurden gespeichert.');
 }
 function geoVerwerfen() { state.mfGeo = geoEdit ? geoEdit.start : undefined; }
 // Gibt es Geodaten, die beim Verlassen des Formulars verloren gingen?
 function geoUngespeichert() {
+  if (geoInNachfuehrung()) return !!geoEdit && state.mfGeo !== undefined;
   if (!(state.tab === 'planungen' && state.view === 'detail' && state.planungTab === 'massnahmen')) return false;
   if (state.mdMode === 'edit') return state.mfGeo !== undefined;
   return state.mdMode === 'new' && !!geoEdit && state.mfGeo !== geoEdit.start;   // neue Massnahme: nur solange der Editor offen ist
@@ -5122,13 +5149,13 @@ function geoVerlassenDialog(neu) {
   });
 }
 // Alle Klicks, die das Formular verlassen, laufen zuerst durch diese Prüfung (Capture-Phase). Danach wird der Klick wiederholt.
-const GEO_VERLASSEN = '.panel-tab, [data-subtab], [data-goto-tab], [data-open-massnahme], #btn-add-massnahme, #btn-back, #btn-cancel, #btn-nf-back, #btn-beratung-toggle, #btn-bestaetige-pruefung, .karte-uebersicht button, .karte-auswahl button, #role-menu [data-persona], #version-switch [data-nav]';
+const GEO_VERLASSEN = '.panel-tab, [data-subtab], [data-goto-tab], [data-open-massnahme], #btn-add-massnahme, #btn-back, #btn-cancel, #btn-nf-back, #btn-beratung-toggle, #btn-bestaetige-pruefung, #btn-prozess-aktion, [data-nf-prow], [data-nfp-nav], [data-nf-atile], [data-nf-tile], [data-nf-sort], [data-nf-ok], [data-nf-fertig], [data-nf-aendern], #btn-nfp-ok, #btn-nfp-verwerfen, #btn-nf-neu, #btn-nf-import, #btn-nf-toggle-alle, #btn-nf-vorzeitig-ende, .karte-uebersicht button, .karte-auswahl button, #role-menu [data-persona], #version-switch [data-nav]';
 document.addEventListener('click', async e => {
   const ziel = e.target.closest && e.target.closest(GEO_VERLASSEN);
   if (!ziel || !geoUngespeichert()) return;
   e.preventDefault(); e.stopPropagation();
-  const p = findPlanung(state.planungId), neu = state.mdMode === 'new';
-  const m = neu ? null : findMassnahme(p, state.massnahmeId);
+  const p = findPlanung(state.planungId), neu = !geoInNachfuehrung() && state.mdMode === 'new';
+  const m = neu ? null : findMassnahme(p, geoEdit && geoInNachfuehrung() ? geoEdit.massnahmeId : state.massnahmeId);
   const antwort = await geoVerlassenDialog(neu);
   if (antwort === 'weiter') return;
   if (antwort === 'speichern') geoSpeichern(p, m); else state.mfGeo = neu && geoEdit ? geoEdit.start : undefined;
@@ -5157,8 +5184,8 @@ function bindGeoEditor(p, m) {
     geoEdit.loeschen = !geoEdit.loeschen;
     geoEditorRefresh(p, m);
   });
-  document.getElementById('btn-geo-fertig').addEventListener('click', () => { geoSpeichern(p, m); geoEditorStop(); geoEditorRefresh(p, m); });
-  document.getElementById('btn-geo-verwerfen').addEventListener('click', () => { geoVerwerfen(); geoEditorStop(); geoEditorRefresh(p, m); });
+  document.getElementById('btn-geo-fertig').addEventListener('click', () => { geoSpeichern(p, m); geoEditorStop(); geoEditorRefresh(p, m); geoKarteNachziehen(p); });
+  document.getElementById('btn-geo-verwerfen').addEventListener('click', () => { geoVerwerfen(); geoEditorStop(); geoEditorRefresh(p, m); geoKarteNachziehen(p); });
 }
 
 function updateMassnahmenKarte() {
@@ -5204,6 +5231,7 @@ function updateMassnahmenKarte() {
         return;
       }
       if (state.planungTab === 'nachfuehrung') {
+        if (geoEdit) { toast('Bitte die Geodaten zuerst speichern oder verwerfen.'); return; }
         // In der Nachführung bleibt man dort: Massnahme in der Nachführungs-Ansicht öffnen statt in den Tab Massnahmen zu wechseln
         if (!state.nfDetails) state.nfDetails = {};
         state.nfDetails[m.id] = true; state.massnahmeId = m.id; state.mdMode = 'view';

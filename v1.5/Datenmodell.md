@@ -164,15 +164,7 @@ Eine Zeile je Objekt. Eine Massnahme kann Punkte, Linien und Flächen kombiniert
 | geometrie | Geometrie | GeoJSON: Point, LineString oder Polygon (nicht selbstschneidend) |
 | gemeinde_id | FK | Gemeinde, in der das Objekt liegt (beim Speichern bestimmt) |
 
-Keine Zeile = keine Markierung. Wird mit «Geodaten speichern» im Geodaten-Editor ersetzt, bei einer neuen Massnahme beim ersten Speichern. Im Prototyp: ein Objekt `geometrie` je Massnahme mit `art` (bei mehreren Arten «Gemischt» und einer GeometryCollection) und einer Gemeinde (Lage des ersten Objekts).
-
----|---|---|
-| massnahme_id | PK/FK | 1:0..1 |
-| art | Enum | Punkt, Linie, Kurve, Fläche. Neu erfasst werden nur Punkt, Linie, Fläche; «Kurve» bleibt für Altdaten |
-| geometrie | Geometrie | GeoJSON, eine Art pro Massnahme: Point/MultiPoint, LineString/MultiLineString oder Polygon/MultiPolygon (nicht selbstschneidend) |
-| gemeinde_id | FK | Gemeinde, in der das erste Objekt liegt (beim Speichern bestimmt) |
-
-Keine Zeile = keine Markierung. Wird beim Speichern der Massnahme geschrieben (Business-Rules 3.1a).
+Keine Zeile = keine Markierung. Wird mit «Geodaten speichern» im Geodaten-Editor (Massnahmenformular oder Prüfkarte der Nachführung) ersetzt, bei einer neuen Massnahme beim ersten Speichern. Im Prototyp: ein Objekt `geometrie` je Massnahme mit `art` (bei mehreren Arten «Gemischt» und einer GeometryCollection) und einer Gemeinde (Lage des ersten Objekts). Geodaten sind nicht Teil von `nachfuehrung_stand_massnahme`; Speichern in der Nachführung setzt `beruehrt` und hebt `bestaetigt` auf.
 
 ---
 
@@ -276,6 +268,7 @@ Beim Abschluss wird der Entwurf in `nachfuehrung` und die Stand-Tabellen überno
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-11-30 | `massnahme_geometrie` auch in der Nachführung editierbar; veralteten Tabellenrest (1:0..1) entfernt (Abschnitt 2). |
 | 2026-11-30 | Einschränkung Sichtbarkeit gilt auch für `massnahme_geometrie`, nicht für kantonale Fachlayer (Abschnitt 6). |
 | 2026-11-30 | `massnahme_geometrie`: eine Zeile je Objekt (1:n), Punkte, Linien und Flächen pro Massnahme kombinierbar, «Kurve» nur noch Altdaten, `gemeinde_id` je Objekt (Abschnitte 1, 2). |
 | 2026-11-30 | Neue Tabelle `planung_bereich_aenderung` («Zuletzt geändert» je Tab). Schreibschutz bei Status «Abschluss» auf alle Daten der Tabs 1–4 ausgeweitet (Abschnitte 1, 2, 4, 6). |
