@@ -201,7 +201,7 @@ Beispiele (Beratungsbeginn 01.03.2023, erste Frist 01.03.2027):
 Code: `nfFristen`, `nfNaechsteFrist`, `naechstePruefungFor`.
 
 ### 4.2a Zeitleiste und Meilensteine der Beratung
-**Im Verlauf («Verlauf anzeigen», Tab Nachführung) gilt seit 2026-12-03:** Zeitstrahl mit Jahresmarken und durchgehend nummerierten Punkten (Meilensteine, erledigte Nachführungen, nächste Frist, laufende Nachführung), darunter eine **Tabelle** mit denselben Nummern, neueste zuerst: Nr., Datum, Ereignis, Status, Von. Status: Nachführungen «fristgerecht», «zu spät» (Farbe Warnung, auch der Punkt) oder «vorzeitig» mit der Frist als Zusatz; nächste Frist «offen» oder «überfällig»; laufende Nachführung «in Bearbeitung» (Datum = Beginn, Von = wer begonnen hat). Erledigte Nachführungen sind in der Tabelle aufklappbar und zeigen den damaligen Stand (ersetzt Legende und separate Liste «Bisherige Nachführungen»). Hover auf Punkt oder Zeile hebt beide hervor. Der kleine Zeitstrahl im Termin-Hinweis (vor Abschluss der Beratung) bleibt wie unten beschrieben.
+**Seit 2026-12-03 gibt es im Tab Nachführung keinen Abschnitt «Verlauf anzeigen» mehr** (kein Zeitstrahl, keine Tabelle). Die Nachführungen stehen im Akkordeon (4.3). Die Meilensteindaten stehen in den Tabs EPA Beratung und Gesuch. Der kleine Zeitstrahl im Termin-Hinweis (vor Abschluss der Beratung) bleibt wie unten beschrieben.
 
 Die Zeitleiste im Tab Nachführung zeigt nummerierte Punkte. Der Name und das Datum erscheinen beim Darüberfahren (Hover) mit der Maus. Die Liste aller Daten ist standardmässig **zugeklappt** (Pfeil unten links, ohne Text). Der Zeitraum zwischen einer überschrittenen Frist und heute ist auf der Zeitleiste als Verzug rot markiert. Das Datum der nächsten Frist steht als «Frist <Datum>» unter ihrem Marker. Inhalt:
 1. **Beratungsbeginn** (Datum Beratungsbeginn, gesetzt mit «EPA Beratung starten»)
@@ -228,13 +228,14 @@ Die Meilensteindaten 2 und 4 werden vom System bei der jeweiligen Aktion auf das
 Solange die Beratung noch nicht abgeschlossen ist, zeigt der Tab Nachführung nur den Termin der ersten Nachführung (Beratungsbeginn + 4 Jahre) und einen **Link zum aktuellen Prozessschritt** (z. B. «Zum aktuellen Schritt: 3 Massnahmen →»), damit klar ist, wo es weitergeht.
 
 Wenn gerade nichts zu tun ist (Phase «ruhend» oder «keine»), zeigt der Tab Nachführung:
-- eine **Statuszeile** («Alles in Ordnung · Nächste Nachführung am …» mit Rest-Zeit, letzter Nachführung und dem Knopf «Vorzeitig nachführen»). Bei «keine»: «Keine weitere Nachführung erforderlich»,
-- den **Verlauf zugeklappt** («Verlauf anzeigen»). Darin stehen der Zeitstrahl und die Tabelle des Verlaufs (4.2a), in der man den damaligen Stand jeder Nachführung ansehen kann (siehe unten). Das gilt für alle Phasen,
+- eine **Statuszeile** («Alles in Ordnung · Nächste Nachführung am …» mit Rest-Zeit und dem Knopf «Vorzeitig nachführen»). Bei «keine»: «Keine weitere Nachführung erforderlich»,
 - eine **schreibgeschützte Übersicht als drei Kacheln**: Verantwortliche Personen (Namen), Ziele (Anzahl erfasst), Massnahmen (Anzahl, abgeschlossen, überfällig). Ein Klick öffnet genau einen Bereich darunter. Bei den Massnahmen sind standardmässig nur die nicht abgeschlossenen sichtbar («Alle anzeigen»), ein Klick auf eine Zeile klappt die Details auf und markiert die Massnahme auf der Karte,
 
 Bearbeiten und Bestätigen ist erst in der Phase «offen»/«fällig» oder bei einer vorzeitigen Nachführung möglich.
 
-**Frühere Nachführungen ansehen (Verlaufstabelle, früher «Bisherige Nachführungen»):** Jede abgeschlossene Nachführung speichert den **Stand** (Verantwortliche Personen, Ziele sowie Status und alle Angaben jeder Massnahme: Name, ES-Nr., Beschreibung, Handlungsfeld, Aktivitätsbereich, Priorität, Start, Fälligkeit, Budget, Verantwortlichkeit, Bemerkungen). Die Tabelle zeigt pro Nachführung die Nummer («3. Nachführung»), das Datum, die Frist, den Status und die Person, die sie abgeschlossen hat. Klickt man eine Nachführung an, klappt ihr **damaliger Stand** auf (nur lesen):
+**Akkordeon (seit 2026-12-03):** Unter der Statuszeile stehen die Nachführungen als auf- und zuklappbare Einträge mit **gleichem Layout**: Kopf mit Nummer, Datum, Frist, Person und Status, darin drei Kacheln (Verantwortliche Personen, Ziele, Massnahmen), ein Klick auf eine Kachel öffnet genau einen Bereich darunter. Zuoberst die **aktuelle Nachführung** («2. Nachführung (aktuell)», in Phase «ruhend»/«keine»: «Aktueller Stand»), standardmässig offen und wie bisher bearbeitbar. Darunter **«Vergangene Nachführungen»**, neueste zuerst, standardmässig zugeklappt und nur lesen. Der Auf-/Zu-Zustand bleibt erhalten, solange man in derselben Planung ist.
+
+**Frühere Nachführungen ansehen («Vergangene Nachführungen», früher «Bisherige Nachführungen»):** Jede abgeschlossene Nachführung speichert den **Stand** (Verantwortliche Personen, Ziele sowie Status und alle Angaben jeder Massnahme: Name, ES-Nr., Beschreibung, Handlungsfeld, Aktivitätsbereich, Priorität, Start, Fälligkeit, Budget, Verantwortlichkeit, Bemerkungen). Der Kopf zeigt pro Nachführung die Nummer («3. Nachführung»), das Datum, die Frist, die Person, die sie abgeschlossen hat, und den Status (fristgerecht, zu spät, vorzeitig). Klappt man eine Nachführung auf, zeigen die Kacheln ihren klappt ihr **damaligen Stand** (nur lesen):
 - Verantwortliche Personen (Kontakt Gemeinde, Berater/in Energieplanung),
 - Ziele (Netto-null, Energieeffizienz, Stromproduktion),
 - Massnahmen, wie sie damals erfasst waren, nach ID sortiert, mit Status und Fälligkeit. Ein Klick auf eine Massnahme zeigt ihre damaligen Angaben. Damals vorhandene, später gelöschte Massnahmen erscheinen ebenfalls.
@@ -244,7 +245,7 @@ Bearbeiten und Bestätigen ist erst in der Phase «offen»/«fällig» oder bei 
 Bei Altdaten ohne gespeicherten Stand steht «Zu dieser Nachführung sind keine Details gespeichert». Bei Ständen, die ohne Massnahmenangaben gespeichert wurden, sind die Massnahmen nur mit ID, Name und Status sichtbar. Der Umsetzungszeitraum wird nicht gespeichert, weil er sich aus Start und Fälligkeit berechnet.
 
 **Aktive Nachführung (Phase «offen», «fällig» oder vorzeitig gestartet):** gleiches Layout wie oben, aber zum Bearbeiten:
-- Statuszeile: «Nachführung fällig seit …» (Warnfarbe), «Nachführung fällig am …» oder «Vorzeitige Nachführung» (mit Knopf «Vorzeitige Nachführung abbrechen»). Der Verlauf ist zugeklappt (Zeitstrahl und Verlaufstabelle wie oben, ohne Zusammenfassung der Änderungen).
+- Statuszeile: «Nachführung fällig seit …» (Warnfarbe), «Nachführung fällig am …» oder «Vorzeitige Nachführung» (mit Knopf «Vorzeitige Nachführung abbrechen»). Darunter das Akkordeon mit der aktuellen und den vergangenen Nachführungen (ohne Zusammenfassung der Änderungen).
 - Drei Kacheln mit **Bestätigungsstand** («✓ Bestätigt» bzw. «Zu prüfen»): Verantwortliche Personen, Ziele, Massnahmen (x von y bestätigt, überfällige in Rot). Darunter ist immer genau ein Bereich offen. Vorbelegt ist der erste noch nicht bestätigte Bereich. Nach dem Bestätigen eines Bereichs springt die Auswahl automatisch zum nächsten offenen. Ein Klick auf die offene Kachel schliesst sie.
 - Die Regeln zum Prüfen und Bestätigen sowie zum Abschliessen bleiben wie in 4.4. «Nachführung abschliessen» (Fusszeile) ist erst aktiv, wenn alle drei Bereiche bestätigt sind.
 
@@ -376,6 +377,10 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-12-03 | Statuszeile der Nachführung ohne «zuletzt am …» (Datum steht im Akkordeon) (Abschnitt 4.3). |
+| 2026-12-03 | Abschnitt «Verlauf anzeigen» im Tab Nachführung ganz entfernt (Zeitstrahl), Nachführungen nur noch im Akkordeon (Abschnitte 4.2a, 4.3). |
+| 2026-12-03 | Verlaufstabelle wieder entfernt: Verlauf zeigt nur den Zeitstrahl (Hover), Details im Akkordeon (Abschnitt 4.2a). |
+| 2026-12-03 | Nachführungen als Akkordeon: aktuelle zuoberst (offen), vergangene darunter (zu), gleiches Layout mit drei Kacheln (Abschnitte 4.2a, 4.3). |
 | 2026-12-03 | Verlauf der Nachführung: Zeitstrahl mit Jahresmarken und nummerierten Punkten plus Tabelle (Status fristgerecht/zu spät/vorzeitig/überfällig/in Bearbeitung, Nachführungen aufklappbar); ersetzt Legende und «Bisherige Nachführungen» (Abschnitte 4.2a, 4.3). |
 | 2026-12-03 | Massnahmen-Formular: Rückfrage beim Verlassen mit ungespeicherten Änderungen (Abschnitt 3.1a). Priorität als Umschalter (keine fachliche Änderung). |
 | 2026-11-30 | Nachführung: Geodaten der Massnahmen in der Prüfkarte editierbar; Speichern setzt auf «noch nicht bestätigt» (Abschnitte 3.1a, 4.3, 9). |
