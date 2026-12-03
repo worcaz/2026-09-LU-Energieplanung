@@ -2788,13 +2788,15 @@ function renderPlanungDetailsViewContent(p) {
 // Ja/Nein-Umschalter. Ohne Auswahl ist keine Stellung aktiv und ein Hinweis "Keine Angabe" steht daneben; ein Klick auf die
 // gewählte Stellung hebt die Auswahl wieder auf. Der Wert steckt in einem versteckten Feld mit der übergebenen id
 // ('Ja' | 'Nein' | '-' = keine Angabe), damit Speichern und Validierung wie bisher über die id funktionieren.
-function yesNoSelect(id, value) {
-  const v = value === 'Ja' || value === 'Nein' ? value : '-';
+function yesNoSelect(id, value) { return segSelect(id, value, ['Ja', 'Nein']); }
+// Allgemeiner Umschalter für kurze, optionale Auswahllisten (z. B. Priorität); gleiches Verhalten wie Ja/Nein.
+function segSelect(id, value, optionen) {
+  const v = optionen.includes(value) ? value : '-';
   const opt = val => `<button type="button" role="radio" class="tri-opt${v === val ? ' active' : ''}" data-tri-value="${val}" aria-checked="${v === val}">${val}</button>`;
   return `<div class="tri-wrap">
     <div class="tri-switch${v === '-' ? ' is-empty' : ''}" role="radiogroup" data-tri-for="${id}">
       <input type="hidden" id="${id}" value="${v}">
-      ${opt('Ja')}${opt('Nein')}
+      ${optionen.map(opt).join('')}
     </div>
     <span class="tri-hint">Keine Angabe</span>
   </div>`;
@@ -3564,7 +3566,7 @@ function renderMassnahmeFormPanel(p, isEdit) {
     <div class="form-field"><label>Name<span class="req">*</span></label>
       <input type="text" id="mf-name" placeholder="Name der Massnahme" value="${escapeAttr(m ? m.name : '')}"></div>
     ${isEdit ? `<div class="form-field"><label>Status</label>${massnahmeStatusSwitch(m.prozessstatus)}</div>` : ''}
-    <div class="form-field"><label>ES-NR.</label>
+    <div class="form-field"><label>ES-Nr.</label>
       <input type="text" id="mf-esnr" placeholder="bspw. 1.2.1" value="${escapeAttr(m && m.esNr !== '-' ? m.esNr : '')}"></div>
     <div class="form-field"><label>Beschreibung<span class="req">*</span></label>
       <textarea id="mf-beschreibung" placeholder="Detailbeschrieb zur Massnahme">${escapeHtml(m ? m.beschreibung : '')}</textarea></div>
@@ -3583,10 +3585,7 @@ function renderMassnahmeFormPanel(p, isEdit) {
           `<option ${m && m.aktivitaetsbereich === a ? 'selected' : ''}>${a}</option>`).join('')}
       </select></div>
     <div class="form-field"><label>Priorität</label>
-      <select id="mf-prioritaet">
-        <option value="" ${!m || m.prioritaet === '-' ? 'selected' : ''}>Auswählen</option>
-        ${PRIORITAETEN.map(pr => `<option ${m && m.prioritaet === pr ? 'selected' : ''}>${pr}</option>`).join('')}
-      </select></div>
+      ${segSelect('mf-prioritaet', m ? m.prioritaet : '-', PRIORITAETEN)}</div>
     <div class="form-field"><label>Startdatum<span class="req">*</span></label>
       <div class="date-field-wrap"><input type="text" id="mf-start" placeholder="dd.MM.yyyy" autocomplete="off" value="${escapeAttr(m && m.startdatum !== '-' ? m.startdatum : '')}"><button type="button" class="cal-btn" data-cal-for="mf-start" aria-label="Datum wählen">📅</button></div></div>
     <div class="form-field"><label>Fälligkeitsdatum<span class="req">*</span></label>
