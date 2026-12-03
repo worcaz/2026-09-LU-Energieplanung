@@ -201,6 +201,8 @@ Beispiele (Beratungsbeginn 01.03.2023, erste Frist 01.03.2027):
 Code: `nfFristen`, `nfNaechsteFrist`, `naechstePruefungFor`.
 
 ### 4.2a Zeitleiste und Meilensteine der Beratung
+**Im Verlauf («Verlauf anzeigen», Tab Nachführung) gilt seit 2026-12-03:** Zeitstrahl mit Jahresmarken und durchgehend nummerierten Punkten (Meilensteine, erledigte Nachführungen, nächste Frist, laufende Nachführung), darunter eine **Tabelle** mit denselben Nummern, neueste zuerst: Nr., Datum, Ereignis, Status, Von. Status: Nachführungen «fristgerecht», «zu spät» (Farbe Warnung, auch der Punkt) oder «vorzeitig» mit der Frist als Zusatz; nächste Frist «offen» oder «überfällig»; laufende Nachführung «in Bearbeitung» (Datum = Beginn, Von = wer begonnen hat). Erledigte Nachführungen sind in der Tabelle aufklappbar und zeigen den damaligen Stand (ersetzt Legende und separate Liste «Bisherige Nachführungen»). Hover auf Punkt oder Zeile hebt beide hervor. Der kleine Zeitstrahl im Termin-Hinweis (vor Abschluss der Beratung) bleibt wie unten beschrieben.
+
 Die Zeitleiste im Tab Nachführung zeigt nummerierte Punkte. Der Name und das Datum erscheinen beim Darüberfahren (Hover) mit der Maus. Die Liste aller Daten ist standardmässig **zugeklappt** (Pfeil unten links, ohne Text). Der Zeitraum zwischen einer überschrittenen Frist und heute ist auf der Zeitleiste als Verzug rot markiert. Das Datum der nächsten Frist steht als «Frist <Datum>» unter ihrem Marker. Inhalt:
 1. **Beratungsbeginn** (Datum Beratungsbeginn, gesetzt mit «EPA Beratung starten»)
 2. **EPA Beratung abgeschlossen** (Datum, gesetzt mit «EPA Beratung abschliessen», Übergang zu Verabschiedung)
@@ -227,12 +229,12 @@ Solange die Beratung noch nicht abgeschlossen ist, zeigt der Tab Nachführung nu
 
 Wenn gerade nichts zu tun ist (Phase «ruhend» oder «keine»), zeigt der Tab Nachführung:
 - eine **Statuszeile** («Alles in Ordnung · Nächste Nachführung am …» mit Rest-Zeit, letzter Nachführung und dem Knopf «Vorzeitig nachführen»). Bei «keine»: «Keine weitere Nachführung erforderlich»,
-- den **Verlauf zugeklappt** («Verlauf anzeigen»). Darin stehen die Zeitleiste und die Liste der **bisherigen Nachführungen**, in der man den damaligen Stand jeder Nachführung ansehen kann (siehe unten). Das gilt für alle Phasen,
+- den **Verlauf zugeklappt** («Verlauf anzeigen»). Darin stehen der Zeitstrahl und die Tabelle des Verlaufs (4.2a), in der man den damaligen Stand jeder Nachführung ansehen kann (siehe unten). Das gilt für alle Phasen,
 - eine **schreibgeschützte Übersicht als drei Kacheln**: Verantwortliche Personen (Namen), Ziele (Anzahl erfasst), Massnahmen (Anzahl, abgeschlossen, überfällig). Ein Klick öffnet genau einen Bereich darunter. Bei den Massnahmen sind standardmässig nur die nicht abgeschlossenen sichtbar («Alle anzeigen»), ein Klick auf eine Zeile klappt die Details auf und markiert die Massnahme auf der Karte,
 
 Bearbeiten und Bestätigen ist erst in der Phase «offen»/«fällig» oder bei einer vorzeitigen Nachführung möglich.
 
-**Frühere Nachführungen ansehen («Bisherige Nachführungen»):** Jede abgeschlossene Nachführung speichert den **Stand** (Verantwortliche Personen, Ziele sowie Status und alle Angaben jeder Massnahme: Name, ES-Nr., Beschreibung, Handlungsfeld, Aktivitätsbereich, Priorität, Start, Fälligkeit, Budget, Verantwortlichkeit, Bemerkungen). Die Liste zeigt, neueste zuerst, pro Nachführung die Nummer («3. Nachführung»), das Datum, die Person, die sie abgeschlossen hat, und die Anzahl Massnahmen. Wählt man eine Nachführung an, klappt ihr **damaliger Stand** auf (nur lesen):
+**Frühere Nachführungen ansehen (Verlaufstabelle, früher «Bisherige Nachführungen»):** Jede abgeschlossene Nachführung speichert den **Stand** (Verantwortliche Personen, Ziele sowie Status und alle Angaben jeder Massnahme: Name, ES-Nr., Beschreibung, Handlungsfeld, Aktivitätsbereich, Priorität, Start, Fälligkeit, Budget, Verantwortlichkeit, Bemerkungen). Die Tabelle zeigt pro Nachführung die Nummer («3. Nachführung»), das Datum, die Frist, den Status und die Person, die sie abgeschlossen hat. Klickt man eine Nachführung an, klappt ihr **damaliger Stand** auf (nur lesen):
 - Verantwortliche Personen (Kontakt Gemeinde, Berater/in Energieplanung),
 - Ziele (Netto-null, Energieeffizienz, Stromproduktion),
 - Massnahmen, wie sie damals erfasst waren, nach ID sortiert, mit Status und Fälligkeit. Ein Klick auf eine Massnahme zeigt ihre damaligen Angaben. Damals vorhandene, später gelöschte Massnahmen erscheinen ebenfalls.
@@ -242,7 +244,7 @@ Bearbeiten und Bestätigen ist erst in der Phase «offen»/«fällig» oder bei 
 Bei Altdaten ohne gespeicherten Stand steht «Zu dieser Nachführung sind keine Details gespeichert». Bei Ständen, die ohne Massnahmenangaben gespeichert wurden, sind die Massnahmen nur mit ID, Name und Status sichtbar. Der Umsetzungszeitraum wird nicht gespeichert, weil er sich aus Start und Fälligkeit berechnet.
 
 **Aktive Nachführung (Phase «offen», «fällig» oder vorzeitig gestartet):** gleiches Layout wie oben, aber zum Bearbeiten:
-- Statuszeile: «Nachführung fällig seit …» (Warnfarbe), «Nachführung fällig am …» oder «Vorzeitige Nachführung» (mit Knopf «Vorzeitige Nachführung abbrechen»). Der Verlauf ist zugeklappt (Zeitleiste und bisherige Nachführungen wie oben, ohne Zusammenfassung der Änderungen).
+- Statuszeile: «Nachführung fällig seit …» (Warnfarbe), «Nachführung fällig am …» oder «Vorzeitige Nachführung» (mit Knopf «Vorzeitige Nachführung abbrechen»). Der Verlauf ist zugeklappt (Zeitstrahl und Verlaufstabelle wie oben, ohne Zusammenfassung der Änderungen).
 - Drei Kacheln mit **Bestätigungsstand** («✓ Bestätigt» bzw. «Zu prüfen»): Verantwortliche Personen, Ziele, Massnahmen (x von y bestätigt, überfällige in Rot). Darunter ist immer genau ein Bereich offen. Vorbelegt ist der erste noch nicht bestätigte Bereich. Nach dem Bestätigen eines Bereichs springt die Auswahl automatisch zum nächsten offenen. Ein Klick auf die offene Kachel schliesst sie.
 - Die Regeln zum Prüfen und Bestätigen sowie zum Abschliessen bleiben wie in 4.4. «Nachführung abschliessen» (Fusszeile) ist erst aktiv, wenn alle drei Bereiche bestätigt sind.
 
@@ -374,6 +376,7 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-12-03 | Verlauf der Nachführung: Zeitstrahl mit Jahresmarken und nummerierten Punkten plus Tabelle (Status fristgerecht/zu spät/vorzeitig/überfällig/in Bearbeitung, Nachführungen aufklappbar); ersetzt Legende und «Bisherige Nachführungen» (Abschnitte 4.2a, 4.3). |
 | 2026-12-03 | Massnahmen-Formular: Rückfrage beim Verlassen mit ungespeicherten Änderungen (Abschnitt 3.1a). Priorität als Umschalter (keine fachliche Änderung). |
 | 2026-11-30 | Nachführung: Geodaten der Massnahmen in der Prüfkarte editierbar; Speichern setzt auf «noch nicht bestätigt» (Abschnitte 3.1a, 4.3, 9). |
 | 2026-11-30 | Geodaten: Knöpfe «Geodaten speichern» bzw. «Übernehmen» und «Verwerfen» statt «Fertig», Rückfrage beim Verlassen mit ungespeicherten Geodaten, kein Autosave (Abschnitt 3.1a). |

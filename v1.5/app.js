@@ -2164,6 +2164,88 @@ function renderNachfuehrungZeitleiste(p, legendeImmerOffen) {
   return h + '</div>' + '<details class="nf-tl-details"><summary title="Daten anzeigen" aria-label="Daten anzeigen"></summary>' + legende + '</details></div>';
 }
 
+// Verlauf (Tab Nachführung, «Verlauf anzeigen»): Zeitstrahl mit nummerierten Punkten, darunter eine Tabelle mit denselben Nummern
+// (neueste zuerst). Erledigte Nachführungen lassen sich in der Tabelle aufklappen (damaliger Stand). Ersetzt Legende und «Bisherige Nachführungen».
+function renderNachfuehrungVerlauf(p) {
+  const start = parseSwissDate(p.epaBeratung && p.epaBeratung.datumBeratungsbeginn);
+  const next = naechstePruefungFor(p);
+  if (!start || !next || p.status !== 'Abschluss') return renderNachfuehrungHistorie(p);
+  const heute = new Date(), ph = nfPhase(p);
+  const ende = heute > next ? new Date(heute.getFullYear(), heute.getMonth() + 6, heute.getDate()) : next;
+  const pos = d => Math.min(100, Math.max(0, (d - start) / (ende - start) * 100));
+  const eb = p.epaBeratung, hist = nfHistorie(p), total = nfErledigt(p);
+  // Ereignisse sammeln (chronologisch)
+  const ev = [];
+  [['Beratungsbeginn', eb.datumBeratungsbeginn, 'start'], ['EPA Beratung abgeschlossen', eb.epaAbschluss], ['Fördergesuch eingereicht', eb.gesuchseingang], ['Beratung abgeschlossen', eb.beratungAbschluss]]
+    .forEach(([text, d, art]) => { const dt = parseSwissDate(d); if (dt) ev.push({ datum: dt, text, art: art || 'step' }); });
+  const paare = nfFristPaare(p, start);
+  paare.slice(0, -1).forEach((x, k) => {
+    const nrNf = k + 1, h = hist[total - nrNf], d = x.erledigt;
+    const status = !d ? 'erledigt' : d > x.frist ? 'zu spät' : d < x.frist ? 'vorzeitig' : 'fristgerecht';
+    ev.push({ datum: d || x.frist, datumUnbekannt: !d, text: nrNf + '. Nachführung', sub: 'Frist ' + formatDate(x.frist), art: d && d > x.frist ? 'late' : 'done',
+      status, statusArt: d && d > x.frist ? 'warn' : 'ok', von: h && h.von, hist: h });
+  });
+  const b = nfInBearbeitung(p) ? p.nfPruefung.bearbeitung : null;
+  const nrNext = paare.length;
+  ev.push({ datum: next, text: 'Frist ' + nrNext + '. Nachführung', art: ph === 'faellig' ? 'frist-warn' : 'frist',
+    status: ph === 'faellig' ? 'überfällig' : 'offen', statusArt: ph === 'faellig' ? 'bad' : '' });
+  if (b) ev.push({ datum: new Date(b.seit), text: nrNext + '. Nachführung', sub: 'begonnen', art: 'laufend', status: 'in Bearbeitung', statusArt: 'info', von: b.von });
+  ev.sort((a, c) => a.datum - c.datum);
+  ev.forEach((e, i) => { e.nr = i + 1; });
+  // Zeitstrahl
+  let h = '<div class="nf-tl nf-vl-tl" aria-label="Zeitstrahl der Nachführungen"><div class="nf-tl-track"><div class="nf-tl-line"><div class="nf-tl-fill" style="width:' + pos(heute) + '%"></div>' +
+    (ph === 'faellig' ? '<div class="nf-tl-overdue" style="left:' + pos(next) + '%; width:' + Math.max(0, pos(heute) - pos(next)) + '%"></div>' : '') + '</div>';
+  // Jahresmarken (unten), höchstens etwa 12, damit sie lesbar bleiben
+  const j0 = start.getFullYear() + 1, j1 = ende.getFullYear(), schritt = Math.max(1, Math.ceil((j1 - j0 + 1) / 12));
+  for (let j = j0; j <= j1; j += schritt) {
+    const x = pos(new Date(j, 0, 1));
+    h += '<span class="nf-tl-tick" style="left:' + x + '%"></span><span class="nf-tl-lab is-below" style="left:' + x + '%">' + j + '</span>';
+  }
+  // Punkte; zu nahe Punkte werden minimal auseinandergeschoben (genaues Datum in Tooltip und Tabelle)
+  const MIN_ABSTAND = 3.2;
+  let letzte = -100;
+  ev.forEach(e => {
+    const x = Math.min(100, Math.max(pos(e.datum), letzte + MIN_ABSTAND));
+    letzte = x;
+    const tip = e.text + (e.sub ? ' (' + e.sub + ')' : '') + ' · ' + formatDate(e.datum) + (e.status && e.art !== 'step' && e.art !== 'start' ? ' · ' + e.status : '');
+    h += '<span class="nf-tl-dot is-num nf-vl-dot is-' + e.art + '" style="left:' + x + '%" data-vl-nr="' + e.nr + '" data-tip="' + escapeAttr(tip) + '">' + e.nr + '</span>';
+  });
+  const hp = pos(heute);
+  h += '<span class="nf-tl-today" style="left:' + hp + '%" title="Heute"></span><span class="nf-tl-lab is-above is-today" style="left:' + hp + '%">Heute</span></div></div>';
+  // Tabelle (neueste zuerst)
+  const zeilen = ev.slice().reverse().map(e => {
+    const aufklappbar = e.art === 'done' || e.art === 'late';
+    const detail = !aufklappbar ? '' : (e.hist && e.hist.stand
+      ? '<div class="nf-stand-hinweis">Stand beim Abschluss dieser Nachführung (nur lesen).</div>' + renderNachfuehrungStand(e.hist.stand)
+      : '<div class="nf-chg-leer">Zu dieser Nachführung sind keine Details gespeichert (Altdaten aus der Zeit vor dem Protokoll).</div>');
+    const ereignis = (aufklappbar ? '<button type="button" class="nf-vl-toggle" data-vl-toggle aria-expanded="false"><span class="nf-vl-chev" aria-hidden="true"></span>' + escapeHtml(e.text) + '</button>' : escapeHtml(e.text)) +
+      (e.sub ? ' <span class="nf-vl-sub">' + escapeHtml(e.sub) + '</span>' : '');
+    return '<tr class="nf-vl-row' + (aufklappbar ? ' is-klappbar' : '') + '" data-vl-nr="' + e.nr + '">' +
+      '<td><span class="nf-vl-nr is-' + e.art + '">' + e.nr + '</span></td>' +
+      '<td class="nf-vl-datum">' + (e.datumUnbekannt ? '–' : escapeHtml(formatDate(e.datum))) + '</td>' +
+      '<td>' + ereignis + '</td>' +
+      '<td>' + (e.art === 'step' || e.art === 'start' ? '' : '<span class="nf-vl-status' + (e.statusArt ? ' is-' + e.statusArt : '') + '">' + escapeHtml(e.status) + '</span>') + '</td>' +
+      '<td>' + (e.von ? escapeHtml(e.von) : '') + '</td></tr>' +
+      (aufklappbar ? '<tr class="nf-vl-detail" hidden><td></td><td colspan="4"><div class="nf-hist-body">' + detail + '</div></td></tr>' : '');
+  }).join('');
+  return '<div class="nf-vl">' + h +
+    '<table class="nf-vl-tab"><thead><tr><th>Nr.</th><th>Datum</th><th>Ereignis</th><th>Status</th><th>Von</th></tr></thead><tbody>' + zeilen + '</tbody></table>' +
+    '<div class="nf-vl-hinweis">Erledigte Nachführungen anklicken, um die damaligen Personen, Ziele und Massnahmen anzuzeigen.</div></div>';
+}
+// Verlauf: Nachführung auf-/zuklappen und Punkt im Zeitstrahl mit Tabellenzeile gemeinsam hervorheben
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-vl-toggle]');
+  if (!t) return;
+  const row = t.closest('tr'), det = row.nextElementSibling, offen = det.hidden;
+  det.hidden = !offen; row.classList.toggle('is-offen', offen); t.setAttribute('aria-expanded', String(offen));
+});
+['mouseover', 'mouseout'].forEach(typ => document.addEventListener(typ, e => {
+  const el = e.target.closest && e.target.closest('.nf-vl [data-vl-nr]');
+  if (!el) return;
+  const box = el.closest('.nf-vl');
+  box.querySelectorAll('[data-vl-nr="' + el.dataset.vlNr + '"]').forEach(x => x.classList.toggle('is-hl', typ === 'mouseover'));
+}));
+
 // Link zum Prozessschritt, in dem die Planung gerade steht (damit klar ist, wo es weitergeht)
 function nfLinkZumAktuellenSchritt(p) {
   const st = prozessSchrittFor(p);
@@ -2526,7 +2608,7 @@ function renderNachfuehrungAktiv(p, ph) {
   return '<div class="nf-aktiv">' +
     renderNachfuehrungStatusAktiv(p, ph) +
     // «Seit der letzten Nachführung» ist interessant, aber nicht wichtig: steht im zugeklappten Verlauf
-    '<details class="nf-verlauf"><summary>Verlauf anzeigen</summary>' + renderNachfuehrungZeitleiste(p, true) + renderNachfuehrungHistorie(p) + '</details>' +
+    '<details class="nf-verlauf"><summary>Verlauf anzeigen</summary>' + renderNachfuehrungVerlauf(p) + '</details>' +
     '<div class="nf-tiles">' +
       kachel('personen', 'Verantwortliche Personen', offen === 'personen' ? 'Details unten' : escapeHtml(name(ef.verantwortlichkeit)) + '<br>' + escapeHtml(name(ef.beraterEnergieplanung))) +
       kachel('ziele', 'Ziele', offen === 'ziele' ? 'Details unten' : nZiele + ' von ' + NF_FELDER.ziele.length + ' erfasst') +
@@ -2543,7 +2625,7 @@ function renderPlanungNachfuehrungTabContent(p) {
     if (ph === 'ruhend' || ph === 'keine') {
       return `
         ${renderNachfuehrungStatuszeile(p, ph)}
-        <details class="nf-verlauf"><summary>Verlauf anzeigen</summary>${renderNachfuehrungZeitleiste(p, true)}${renderNachfuehrungHistorie(p)}</details>
+        <details class="nf-verlauf"><summary>Verlauf anzeigen</summary>${renderNachfuehrungVerlauf(p)}</details>
         ${renderNachfuehrungUebersicht(p)}
       `;
     }

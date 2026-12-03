@@ -170,7 +170,7 @@ Keine Zeile = keine Markierung. Wird mit «Geodaten speichern» im Geodaten-Edit
 
 ## 3. Nachführung
 
-Pro abgeschlossener Nachführung wird ein **Stand** der Daten gespeichert. Er wird in der Liste «Bisherige Nachführungen» schreibgeschützt angezeigt (Personen, Ziele, Massnahmen von damals). Vorschlag: eigene Tabellen (alternativ je ein JSON-Feld).
+Pro abgeschlossener Nachführung wird ein **Stand** der Daten gespeichert. Er wird in der Verlaufstabelle (aufklappbare Nachführung) schreibgeschützt angezeigt (Personen, Ziele, Massnahmen von damals). Vorschlag: eigene Tabellen (alternativ je ein JSON-Feld).
 
 ### nachfuehrung
 | Feld | Typ | Hinweis |
@@ -178,7 +178,7 @@ Pro abgeschlossener Nachführung wird ein **Stand** der Daten gespeichert. Er wi
 | id | PK | |
 | planung_id | FK | |
 | datum | DATE | Datum der Durchführung. Grundlage der Fristberechnung |
-| durchgefuehrt_von_id | FK kontakt | optional. Wird in der Liste «Bisherige Nachführungen» angezeigt («von …») |
+| durchgefuehrt_von_id | FK kontakt | optional. Wird in der Verlaufstabelle in der Spalte «Von» angezeigt |
 
 ### nachfuehrung_stand_planung
 | Feld | Typ | Hinweis |
@@ -268,6 +268,7 @@ Beim Abschluss wird der Entwurf in `nachfuehrung` und die Stand-Tabellen überno
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-12-03 | Nur Anzeige: Stand und «durchgeführt von» erscheinen neu in der Verlaufstabelle statt in «Bisherige Nachführungen» (keine Datenänderung). |
 | 2026-11-30 | `massnahme_geometrie` auch in der Nachführung editierbar; veralteten Tabellenrest (1:0..1) entfernt (Abschnitt 2). |
 | 2026-11-30 | Einschränkung Sichtbarkeit gilt auch für `massnahme_geometrie`, nicht für kantonale Fachlayer (Abschnitt 6). |
 | 2026-11-30 | `massnahme_geometrie`: eine Zeile je Objekt (1:n), Punkte, Linien und Flächen pro Massnahme kombinierbar, «Kurve» nur noch Altdaten, `gemeinde_id` je Objekt (Abschnitte 1, 2). |
