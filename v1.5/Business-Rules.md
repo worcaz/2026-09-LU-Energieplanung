@@ -110,7 +110,7 @@ Ja/Nein-Fragen sind ein Umschalter mit drei Zuständen: **Ja**, **Nein**, **Kein
 | Massnahme aus EPA | ja | Ja/Nein-Umschalter (muss gewählt sein) |
 | Handlungsfeld | ja | Auswahl: Übergeordnete Massnahmen / Strategien, Wärme- und Kälteversorgung, Energieeffizienz, Ausbaupfad erneuerbare Energien, andere |
 | Aktivitätsbereich | ja | Auswahl: Strategie / Planung, Information, Beratung, Förderung, Vorschrift, Vollzug, Vorbildfunktion |
-| Priorität | nein | Hoch, Mittel, Tief |
+| Priorität | nein | Umschalter Hoch, Mittel, Tief (erneuter Klick hebt die Auswahl auf) |
 | Startdatum | ja | Datum `dd.MM.yyyy`, Eingabe von Hand oder per Datepicker |
 | Fälligkeitsdatum | ja | Datum, muss **nach** dem Startdatum liegen |
 | Umsetzungszeitraum | – | berechnet, nicht editierbar (siehe 3.3) |
@@ -129,6 +129,7 @@ Zusätzlich: die **geografische Markierung** (siehe 3.1a). Energieträger werden
 - **Rückfrage beim Verlassen:** Sind Geodaten geändert und nicht gespeichert und man verlässt das Formular (andere Massnahme, neue Massnahme, anderer Tab, Zurück-Link, «Abbrechen», Benutzerwechsel u. a.), fragt das System: «Geodaten speichern», «Verwerfen» oder «Weiter bearbeiten». Bei einer neuen Massnahme (nur solange der Editor offen ist) gibt es nur «Verwerfen» und «Weiter bearbeiten». Beim Schliessen oder Neuladen der Seite warnt der Browser.
 - **Hinweis / Lücke:** Die «Zurück»-Taste des Browsers löst keine Rückfrage aus.
 - **In der Nachführung** gilt derselbe Editor, auch für eine dort neu erfasste Massnahme («Geodaten speichern» speichert sofort). Gespeicherte Geodaten setzen die Massnahme wie jede Änderung auf **«noch nicht bestätigt»**; eine beendete Massnahme wird dadurch prüfpflichtig. Die Rückfrage erscheint beim Wechsel der Massnahme oder des Bereichs, beim Bestätigen, Abschliessen, Importieren und beim Verlassen des Tabs. Solange der Editor offen ist, wählt ein Klick auf eine andere Massnahme in der Karte diese nicht an (Hinweis). In der ruhenden Übersicht sind Geodaten nicht bearbeitbar.
+- **Ungespeicherte Änderungen im Formular:** Sind im Formular «Massnahme bearbeiten/neu» Felder geändert (inkl. Status und Geodaten) und nicht gespeichert und man verlässt das Formular (gleiche Auslöser wie oben, auch «Abbrechen»), fragt das System: «Speichern», «Verwerfen» oder «Weiter bearbeiten». «Speichern» prüft wie der normale Speichern-Knopf; bei Fehlern bleibt man im Formular. Diese Rückfrage ersetzt dann die reine Geodaten-Rückfrage. Ohne Änderung gibt es keine Rückfrage. Beim Schliessen oder Neuladen der Seite warnt der Browser.
 - Solange das Formular offen ist, führt ein Klick auf eine Massnahme in der Karte nicht weg (Hinweis «Bitte die Massnahme zuerst speichern oder abbrechen»).
 - Die Gemeinde der Markierung wird aus der Lage des ersten Objekts bestimmt (sonst bleibt die bisherige bzw. die erste Gemeinde der Planung).
 - Altdaten der Art «Kurve» werden wie eine Linie bearbeitet und behalten die Bezeichnung «Kurve», solange die Massnahme nur Linien hat.
@@ -373,6 +374,7 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-12-03 | Massnahmen-Formular: Rückfrage beim Verlassen mit ungespeicherten Änderungen (Abschnitt 3.1a). Priorität als Umschalter (keine fachliche Änderung). |
 | 2026-11-30 | Nachführung: Geodaten der Massnahmen in der Prüfkarte editierbar; Speichern setzt auf «noch nicht bestätigt» (Abschnitte 3.1a, 4.3, 9). |
 | 2026-11-30 | Geodaten: Knöpfe «Geodaten speichern» bzw. «Übernehmen» und «Verwerfen» statt «Fertig», Rückfrage beim Verlassen mit ungespeicherten Geodaten, kein Autosave (Abschnitt 3.1a). |
 | 2026-11-30 | Rollen/Karte: Massnahmen-Markierungen nur in berechtigten Planungen, nicht berechtigte Planung auch per URL nicht aufrufbar. Fachlayer bleiben für alle sichtbar (Entscheid Fachbereich) (Abschnitt 6). |

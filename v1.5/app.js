@@ -3808,6 +3808,7 @@ function bindMassnahmeDetailPanel(p) {
   }));
   bindGeoEditor(p, m);
   bindMassnahmeFormValidation();
+  mfStart = mfWerte();   // Ausgangsstand für die Warnung bei ungespeicherten Änderungen
   document.getElementById('btn-save').addEventListener('click', () => {
     const errors = validateMassnahmeForm();
     showMassnahmeFormErrors(errors);
@@ -5151,7 +5152,21 @@ function geoVerlassenDialog(neu) {
 const GEO_VERLASSEN = '.panel-tab, [data-subtab], [data-goto-tab], [data-open-massnahme], #btn-add-massnahme, #btn-back, #btn-cancel, #btn-nf-back, #btn-beratung-toggle, #btn-bestaetige-pruefung, #btn-prozess-aktion, [data-nf-prow], [data-nfp-nav], [data-nf-atile], [data-nf-tile], [data-nf-sort], [data-nf-ok], [data-nf-fertig], [data-nf-aendern], #btn-nfp-ok, #btn-nfp-verwerfen, #btn-nf-neu, #btn-nf-import, #btn-nf-toggle-alle, #btn-nf-vorzeitig-ende, .karte-uebersicht button, .karte-auswahl button, #role-menu [data-persona], #version-switch [data-nav]';
 document.addEventListener('click', async e => {
   const ziel = e.target.closest && e.target.closest(GEO_VERLASSEN);
-  if (!ziel || !geoUngespeichert()) return;
+  if (!ziel) return;
+  if (mfUngespeichert()) {   // Formular «Massnahme bearbeiten/neu» mit geänderten Feldern (inkl. Geodaten)
+    e.preventDefault(); e.stopPropagation();
+    const antwort = await mfVerlassenDialog();
+    if (antwort === 'weiter') return;
+    if (antwort === 'speichern') {
+      document.getElementById('btn-save').click();
+      if (mfFormOffen()) return;   // Validierung fehlgeschlagen: im Formular bleiben
+    } else {   // verwerfen: Geodaten-Editor schliessen, Formular als unverändert markieren, dann normal weiter
+      geoEditorStop(); state.mfGeo = undefined; mfStart = mfWerte();
+    }
+    ziel.click();
+    return;
+  }
+  if (!geoUngespeichert()) return;
   e.preventDefault(); e.stopPropagation();
   const p = findPlanung(state.planungId), neu = !geoInNachfuehrung() && state.mdMode === 'new';
   const m = neu ? null : findMassnahme(p, geoEdit && geoInNachfuehrung() ? geoEdit.massnahmeId : state.massnahmeId);
@@ -5162,7 +5177,43 @@ document.addEventListener('click', async e => {
   ziel.click();
 }, true);
 // Schliessen oder Neuladen der Seite: Warnung des Browsers
-window.addEventListener('beforeunload', e => { if (geoUngespeichert()) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (geoUngespeichert() || mfUngespeichert()) { e.preventDefault(); e.returnValue = ''; } });
+
+// Ungespeicherte Änderungen im Formular «Massnahme bearbeiten/neu»: Vergleich aller Formularfelder mit dem Stand beim Öffnen.
+let mfStart = null;
+function mfFormOffen() {
+  return state.tab === 'planungen' && state.view === 'detail' && state.planungTab === 'massnahmen'
+    && (state.mdMode === 'edit' || state.mdMode === 'new') && !!document.getElementById('mf-name');
+}
+function mfWerte() {
+  return JSON.stringify([...document.querySelectorAll('input[id^="mf-"], select[id^="mf-"], textarea[id^="mf-"]')].map(el => [el.id, el.value]));
+}
+function mfUngespeichert() {
+  if (!mfFormOffen()) return false;
+  return (mfStart !== null && mfWerte() !== mfStart) || geoUngespeichert();
+}
+function mfVerlassenDialog() {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal-box" role="alertdialog" aria-modal="true" aria-labelledby="mv-title">
+        <h3 id="mv-title">Änderungen nicht gespeichert</h3>
+        <p class="modal-text">Die Massnahme wurde geändert, aber noch nicht gespeichert. Beim Verlassen gehen die Änderungen verloren.</p>
+        <div class="btn-row modal-actions">
+          <button type="button" class="btn btn-secondary" data-mv="weiter">Weiter bearbeiten</button>
+          <button type="button" class="btn btn-outline" data-mv="verwerfen">Verwerfen</button>
+          <button type="button" class="btn btn-primary" data-mv="speichern">Speichern</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const done = r => { overlay.remove(); document.removeEventListener('keydown', onKey, true); resolve(r); };
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done('weiter'); } };
+    document.addEventListener('keydown', onKey, true);
+    overlay.addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (b) done(b.dataset.mv); else if (e.target === overlay) done('weiter'); });
+    overlay.querySelector('[data-mv="weiter"]').focus();
+  });
+}
 function bindGeoEditor(p, m) {
   const start = document.getElementById('btn-geo-start');
   if (start) start.addEventListener('click', () => geoEditorStart(p, m));
