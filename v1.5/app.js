@@ -2242,23 +2242,24 @@ function renderNachfuehrungAnleitung() {
     '<li>«Nachführung abschliessen». Die nächste Frist folgt in 4 Jahren (bei verspäteter Nachführung 4 Jahre nach der ursprünglichen Frist).</li></ol></details>';
 }
 
-// Block (Angaben/Ziele): Ansicht mit «Unverändert bestätigen» / «Ändern», im Ändern-Modus Formular mit Sofort-Speichern
+// Block (Angaben/Ziele): Ansicht mit «Unverändert bestätigen» / «Ändern», im Ändern-Modus Formular mit «Abbrechen» und «Bestätigen»
 function renderNachfuehrungBlock(p, art, titel) {
   const ef = p.energieplanungFelder, nf = nfState(p), edit = !!nfEdit()[art];
   const geprueft = nf[art], stand = nfStand(p);
   const unbekannt = f => art === 'angaben' && nfPersonUnbekannt(ef[f.key]) ? '<div class="nf-warn">⚠ Diese Person ist nicht mehr in den Kontakten. Bitte aktualisieren.</div>' : '';
   let body = '';
   if (edit) {
-    // Verantwortliche Personen: Auswahl ist bis «Bestätigen» nur ein Entwurf und kann mit «Abbrechen» verworfen werden
+    // Eingaben sind bis «Bestätigen» nur ein Entwurf und können mit «Abbrechen» verworfen werden
     const entwurf = nfEdit().entwurf || {};
+    const wert = f => f.key in entwurf ? entwurf[f.key] : ef[f.key];
     body = NF_FELDER[art].map(f => {
       const inp = art === 'angaben'
-        ? personSelect(f.id, f.key in entwurf ? entwurf[f.key] : ef[f.key], f.key === 'verantwortlichkeit' ? p.gemeinde : null, f.key === 'beraterEnergieplanung', f.key === 'beraterEnergieplanung' ? KEINE_EXTERNE_BEGLEITUNG : null)
-        : '<textarea id="' + f.id + '" rows="3">' + escapeHtml(fixDash(ef[f.key])) + '</textarea>';
+        ? personSelect(f.id, wert(f), f.key === 'verantwortlichkeit' ? p.gemeinde : null, f.key === 'beraterEnergieplanung', f.key === 'beraterEnergieplanung' ? KEINE_EXTERNE_BEGLEITUNG : null)
+        : '<textarea id="' + f.id + '" rows="3">' + escapeHtml(fixDash(wert(f))) + '</textarea>';
       return '<div class="form-field is-inline"><label>' + f.label + (f.key === 'verantwortlichkeit' ? kontaktGemeindeInfo() : '') + '</label><div class="form-field-body">' + inp + unbekannt(f) + '</div></div>';
     }).join('');
-    body += '<div class="nf-block-actions"><span class="nf-autosave">' + (art === 'angaben' ? 'Änderungen werden mit «Bestätigen» gespeichert.' : 'Änderungen werden automatisch gespeichert.') + '</span>' +
-      (art === 'angaben' ? '<button type="button" class="btn btn-outline btn-sm" id="btn-nf-angaben-abbrechen">Abbrechen</button>' : '') +
+    body += '<div class="nf-block-actions"><span class="nf-autosave">Änderungen werden mit «Bestätigen» gespeichert.</span>' +
+      '<button type="button" class="btn btn-outline btn-sm" data-nf-abbruch="' + art + '">Abbrechen</button>' +
       '<button type="button" class="btn btn-primary btn-sm" data-nf-fertig="' + art + '">Bestätigen</button></div>';
   } else {
     body = NF_FELDER[art].map(f => {
@@ -2697,37 +2698,32 @@ function bindPlanungNachfuehrungTab(p) {
   const howto = document.getElementById('nf-howto');
   if (howto) howto.addEventListener('toggle', () => { state.nfAnleitungZu = !howto.open; });
 
-  // Sofort-Speichern: jede Änderung geht direkt in die Daten, der Stand der letzten Nachführung bleibt als Vergleich sichtbar
+  // Personen und Ziele: Eingaben bleiben bis «Bestätigen» im Entwurf (Massnahmen werden sofort gespeichert)
   ['angaben', 'ziele'].forEach(art => NF_FELDER[art].forEach(f => {
     const el = document.getElementById(f.id);
     if (!el) return;
     el.addEventListener('change', () => {
-      const neu = el.value || '-';
-      if (art === 'angaben') { const e = nfEdit(); e.entwurf = Object.assign({}, e.entwurf, { [f.key]: neu }); return; }
-      if (neu === (ef[f.key] || '-')) return;
-      const vorher = tabStaende(p);
-      ef[f.key] = neu;
-      stempleAenderungen(p, vorher);
-      if (nfAktiv(p)) nfBearbeitet(p);
-      toast('Gespeichert.');
+      const e = nfEdit();
+      e.entwurf = Object.assign({}, e.entwurf, { [f.key]: el.value || '-' });
     });
   }));
   $panel.querySelectorAll('[data-nf-aendern]').forEach(b => b.addEventListener('click', () => { nfEdit()[b.dataset.nfAendern] = true; rerender(); }));
   $panel.querySelectorAll('[data-nf-fertig]').forEach(b => b.addEventListener('click', () => {
     const art = b.dataset.nfFertig;
-    if (art === 'angaben') {
-      const vorher = tabStaende(p);
-      Object.assign(ef, nfEdit().entwurf);
-      stempleAenderungen(p, vorher);
-      delete nfEdit().entwurf;
-    }
+    const vorher = tabStaende(p), entwurf = nfEdit().entwurf || {};
+    NF_FELDER[art].forEach(f => { if (f.key in entwurf) { ef[f.key] = entwurf[f.key]; delete entwurf[f.key]; } });
+    stempleAenderungen(p, vorher);
     nfEdit()[art] = false;
     nf[art] = true; nfBearbeitet(p);
     state.nfAktivTab = null;
     rerender();
   }));
-  const angabenAbbr = document.getElementById('btn-nf-angaben-abbrechen');
-  if (angabenAbbr) angabenAbbr.addEventListener('click', () => { delete nfEdit().entwurf; nfEdit().angaben = false; rerender(); });
+  $panel.querySelectorAll('[data-nf-abbruch]').forEach(b => b.addEventListener('click', () => {
+    const art = b.dataset.nfAbbruch, entwurf = nfEdit().entwurf || {};
+    NF_FELDER[art].forEach(f => { delete entwurf[f.key]; });
+    nfEdit()[art] = false;
+    rerender();
+  }));
   $panel.querySelectorAll('[data-nf-ok]').forEach(b => b.addEventListener('click', () => { nf[b.dataset.nfOk] = true; nfBearbeitet(p); state.nfAktivTab = null; rerender(); }));
 
   // ---- Prüfung der Massnahmen: Auswahl, Navigation, Felder, Bestätigung ----
