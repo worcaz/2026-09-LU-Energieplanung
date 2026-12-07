@@ -114,7 +114,7 @@ Ja/Nein-Fragen sind ein Umschalter mit drei Zuständen: **Ja**, **Nein**, **Kein
 | Startdatum | ja | Datum `dd.MM.yyyy`, Eingabe von Hand oder per Datepicker |
 | Fälligkeitsdatum | ja | Datum, muss **nach** dem Startdatum liegen |
 | Umsetzungszeitraum | – | berechnet, nicht editierbar (siehe 3.3) |
-| Budget in CHF | ja | nur ganze Zahlen (siehe 3.4) |
+| Budget in CHF | nein | optional, nur ganze Zahlen (siehe 3.4) |
 | Verantwortlichkeit | nein | Auswahl aus den Kontakten |
 | Bemerkungen / aktueller Stand | nein | Freitext |
 
@@ -150,6 +150,7 @@ Er wird beim Speichern neu berechnet. Im Formular aktualisiert er sich live.
 **Hinweis / Lücke:** Die Massenbearbeitung (3.6) und der CSV-Import erlauben, den Umsetzungszeitraum direkt zu setzen. Das widerspricht dieser Regel und gehört in der Umsetzung unterbunden.
 
 ### 3.4 Budget
+- Das Budget ist **kein Pflichtfeld** (seit 2026-12-07). Ein leeres Budget wird als «-» gespeichert und als «Noch nicht erfasst» angezeigt. Es gilt in der Nachführung nicht als fehlende Pflichtangabe. Massnahmen ohne Budget erscheinen nicht im Reporting «hohes Budget».
 - Nur **ganze Zahlen** (Integer, Franken). Buchstaben, Punkt, Komma und Sonderzeichen werden beim Tippen entfernt und mit einer Fehlermeldung quittiert.
 - Gespeichert/angezeigt als `12'500 CHF`.
 - Reporting «hohes Budget»: Budget **über 100'000 CHF** (strikt grösser).
@@ -252,7 +253,7 @@ Bei Altdaten ohne gespeicherten Stand steht «Zu dieser Nachführung sind keine 
 **Prüfung der Massnahmen in der aktiven Nachführung:** Die Prüfkarte enthält auch die geografische Markierung, die dort editiert werden kann (3.1a). Der Benutzer muss jede zu prüfende Massnahme mit **allen Feldern** ansehen und **ausdrücklich bestätigen**. Das Frontend stellt das so sicher:
 - Die Kachel «Massnahmen» zeigt eine kompakte Liste (Markierung ✓ bestätigt, ! Fälligkeit überfällig, leer = noch zu prüfen) und darunter eine **Prüfkarte** der gewählten Massnahme mit allen Feldern auf einmal: Name, ES-Nr., Massnahme aus EPA, Beschreibung, Handlungsfeld, Aktivitätsbereich, Priorität, Prozessstatus, Start, Fälligkeit, Umsetzungszeitraum (berechnet), Budget, Verantwortlichkeit, Bemerkungen. Es gibt kein Aufklappen mehr. Mit «Vorherige/Nächste» oder per Klick auf die Liste wechselt man die Massnahme (die Seite scrollt zur Prüfkarte). Die Liste ist nach ID, Name, Prozessstatus und Fälligkeit sortierbar (Klick auf die Spaltenüberschrift wechselt auf-/absteigend, leere Fälligkeiten stehen am Schluss); «Vorherige/Nächste» und «Bestätigen und weiter» folgen der gewählten Sortierung. Der Zähler «überfällig» an der Kachel gilt nach derselben Regel wie die rote Markierung (Fälligkeit vor heute, Status nicht beendet).
 - Eine Massnahme gilt nur nach Klick auf «Geprüft, bestätigen» als bestätigt. Es gibt **keine** automatische Bestätigung durch Anklicken, Ändern, CSV-Import oder «Alle bestätigen» (entfernt). Nach dem Bestätigen springt die Ansicht zur nächsten noch offenen Massnahme.
-- Beim Bestätigen werden die Angaben geprüft wie im Massnahmenformular: Pflichtfelder (Name, Beschreibung, Massnahme aus EPA, Handlungsfeld, Aktivitätsbereich, Start, Fälligkeit, Budget), gültige Daten, Fälligkeit nach dem Start, Budget als ganze Zahl. Fehler werden am Feld angezeigt, und die Massnahme bleibt offen.
+- Beim Bestätigen werden die Angaben geprüft wie im Massnahmenformular: Pflichtfelder (Name, Beschreibung, Massnahme aus EPA, Handlungsfeld, Aktivitätsbereich, Start, Fälligkeit), gültige Daten, Fälligkeit nach dem Start, Budget (falls erfasst) als ganze Zahl. Fehler werden am Feld angezeigt, und die Massnahme bleibt offen.
 - **Fälligkeit in der Vergangenheit:** Liegt sie vor heute und ist der Status nicht «Abschluss», zeigt die Karte eine rote Warnung, und die Massnahme kann nicht bestätigt werden. Der Benutzer muss das Datum anpassen oder den Status auf «Abschluss» setzen. Das gilt lückenlos: Eine Massnahme zählt nur dann als bestätigt, solange ihre Fälligkeit nicht in der Vergangenheit liegt. Wird eine bestätigte Massnahme später überfällig oder ihr Datum in die Vergangenheit geändert, ist sie wieder «zu prüfen» und «Nachführung abschliessen» bleibt gesperrt. Entsprechend gilt für Dummydaten: Nicht abgeschlossene Massnahmen einer bereits nachgeführten Planung haben nie eine Fälligkeit vor dem Datum der letzten Nachführung.
 - Änderungen werden sofort gespeichert. Jede Änderung setzt die Massnahme wieder auf «noch nicht bestätigt».
 - **Neue Massnahmen** können direkt in der Nachführung erfasst werden («Neue Massnahme» über der Liste), ohne den Tab zu verlassen. Es erscheint eine leere Prüfkarte (Status «Geplant»). Alle Pflichtangaben wie im Massnahmenformular müssen ausgefüllt und die Massnahme bestätigt werden, sonst lässt sich die Nachführung nicht abschliessen. Eine in dieser Nachführung erfasste Massnahme kann bis zum Abschluss wieder verworfen (gelöscht) werden. Nach dem Abschluss ist sie Teil des gespeicherten Stands dieser Nachführung.
@@ -377,6 +378,7 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-12-07 | Massnahme: Budget ist kein Pflichtfeld mehr (Formular, Prüfung in der Nachführung, Abschnitte 3.1, 3.4, 4.3). |
 | 2026-12-03 | Statuszeile der Nachführung ohne «zuletzt am …» (Datum steht im Akkordeon) (Abschnitt 4.3). |
 | 2026-12-03 | Abschnitt «Verlauf anzeigen» im Tab Nachführung ganz entfernt (Zeitstrahl), Nachführungen nur noch im Akkordeon (Abschnitte 4.2a, 4.3). |
 | 2026-12-03 | Verlaufstabelle wieder entfernt: Verlauf zeigt nur den Zeitstrahl (Hover), Details im Akkordeon (Abschnitt 4.2a). |

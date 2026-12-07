@@ -351,7 +351,7 @@ function buildMassnahme(index, planung, plan) {
   };
   // Einzelne geplante Massnahmen wurden verworfen (aus einem Hash, damit sich die übrigen Dummy-Daten nicht verschieben)
   if (massnahme.prozessstatus === 'Geplant' && hashStr(planung.id + '|verworfen|' + index) % 100 < 6) massnahme.prozessstatus = 'Verworfen';
-  // Pflichtangaben (wie im Massnahmenformular) sind immer ausgefüllt, auch das Budget. Der Ersatzwert kommt aus einem Hash (nicht aus rand()), damit sich die übrigen Dummy-Daten nicht verschieben.
+  // Pflichtangaben (wie im Massnahmenformular) sind in den Dummy-Daten immer ausgefüllt. Das Budget ist seit 2026-12-07 optional, die Dummy-Daten füllen es trotzdem. Der Ersatzwert kommt aus einem Hash (nicht aus rand()), damit sich die übrigen Dummy-Daten nicht verschieben.
   if (massnahme.budget === '-') massnahme.budget = formatChf(((hashStr(planung.id + '|' + index) % 398) + 2) * 500);
   // Geografische Markierung (Punkt / Linie / Kurve / Fläche) nur bei ortsgebundenen Massnahmen, innerhalb der Gemeinde der Planung (siehe dummy-massnahmen-geometrien.js)
   massnahme.geometrie = typeof erzeugeMassnahmeGeometrie === 'function'
@@ -2283,7 +2283,7 @@ const NF_VERGANGEN_MSG = 'Die Fälligkeit liegt in der Vergangenheit. Bitte das 
 // Fehler einer Massnahme (Pflichtangaben wie im Massnahmenformular, Datumsregeln, Fälligkeit nicht in der Vergangenheit)
 function nfMassnahmeFehler(m) {
   const f = {}, leer = v => isEmptyRequiredValue(v);
-  ['name', 'beschreibung', 'handlungsfeld', 'aktivitaetsbereich', 'startdatum', 'faelligkeitsdatum', 'budget'].forEach(k => { if (leer(m[k])) f[k] = 'Dieses Feld ist erforderlich.'; });
+  ['name', 'beschreibung', 'handlungsfeld', 'aktivitaetsbereich', 'startdatum', 'faelligkeitsdatum'].forEach(k => { if (leer(m[k])) f[k] = 'Dieses Feld ist erforderlich.'; });
   if (m.ausEpa !== 'Ja' && m.ausEpa !== 'Nein') f.ausEpa = 'Bitte Ja oder Nein wählen.';
   const sd = leer(m.startdatum) ? null : parseCHDate(m.startdatum), dd = leer(m.faelligkeitsdatum) ? null : parseCHDate(m.faelligkeitsdatum);
   if (!leer(m.startdatum) && !sd) f.startdatum = MF_DATE_MSG;
@@ -2366,7 +2366,7 @@ function renderNachfuehrungPruefKarte(p, m, liste) {
       feld('startdatum', 'Startdatum', datum('startdatum'), true) +
       feld('faelligkeitsdatum', 'Fälligkeitsdatum', datum('faelligkeitsdatum'), true) +
       feld('umsetzungszeitraum', 'Umsetzungszeitraum', zeitraum) +
-      feld('budget', 'Budget in CHF', budget, true) +
+      feld('budget', 'Budget in CHF', budget, false) +
       feld('verantwortlichkeit', 'Verantwortlichkeit', person, false, true) +
       feld('bemerkungen', 'Bemerkungen / aktueller Stand', area('bemerkungen', 2), false, true) +
       '<div class="nfp-field is-wide"><label>Geografische Markierung</label><div id="geo-editor">' + geoEditorHtml(p, m) + '</div></div>' +
@@ -3659,7 +3659,7 @@ function renderMassnahmeFormPanel(p, isEdit) {
       <div class="date-field-wrap"><input type="text" id="mf-due" placeholder="dd.MM.yyyy" autocomplete="off" value="${escapeAttr(m && m.faelligkeitsdatum !== '-' ? m.faelligkeitsdatum : '')}"><button type="button" class="cal-btn" data-cal-for="mf-due" aria-label="Datum wählen">📅</button></div></div>
     <div class="form-field"><label>Umsetzungszeitraum</label>
       <input type="text" id="mf-zeitraum" readonly tabindex="-1" placeholder="Wird aus Start- und Fälligkeitsdatum berechnet" value="${escapeAttr(m ? fixDash(m.umsetzungszeitraum) : '')}"></div>
-    <div class="form-field"><label>Budget in CHF<span class="req">*</span></label>
+    <div class="form-field"><label>Budget in CHF</label>
       <input type="text" id="mf-budget" data-chf inputmode="numeric" placeholder="Budget in CHF (ganze Zahl)" autocomplete="off" value="${escapeAttr(m && m.budget !== '-' ? formatChfAmount(parseChfAmount(m.budget) ?? '') : '')}"></div>
     <div class="form-field"><label>Verantwortlichkeit</label>
       ${personSelect('mf-verantwortlichkeit', m ? m.verantwortlichkeit : '')}</div>
@@ -3766,7 +3766,7 @@ function validateMassnahmeForm() {
   if (req('mf-start')) { sd = parseCHDate(val('mf-start')); if (!sd) errs.push({ id: 'mf-start', msg: MF_DATE_MSG }); }
   if (req('mf-due')) { dd = parseCHDate(val('mf-due')); if (!dd) errs.push({ id: 'mf-due', msg: MF_DATE_MSG }); }
   if (sd && dd && dd <= sd) errs.push({ id: 'mf-due', msg: 'Das Fälligkeitsdatum muss nach dem Startdatum liegen.' });
-  if (req('mf-budget') && !/^\d+$/.test(val('mf-budget').replace(/['’\s]/g, ''))) errs.push({ id: 'mf-budget', msg: MF_BUDGET_MSG });
+  if (val('mf-budget') && !/^\d+$/.test(val('mf-budget').replace(/['’\s]/g, ''))) errs.push({ id: 'mf-budget', msg: MF_BUDGET_MSG });
   return errs;
 }
 function clearMassnahmeFieldError(id) {
@@ -3886,7 +3886,8 @@ function bindMassnahmeDetailPanel(p) {
     const aktivitaetsbereich = document.getElementById('mf-aktivitaetsbereich').value;
     const start = formatDate(parseCHDate(document.getElementById('mf-start').value));
     const due = formatDate(parseCHDate(document.getElementById('mf-due').value));
-    const budget = formatChf(Number(document.getElementById('mf-budget').value.replace(/['’\s]/g, '').trim()));
+    const budgetRoh = document.getElementById('mf-budget').value.replace(/['’\s]/g, '').trim();
+    const budget = budgetRoh ? formatChf(Number(budgetRoh)) : '-';   // Budget ist optional
     const data = {
       esNr: document.getElementById('mf-esnr').value.trim() || '-',
       name, beschreibung,

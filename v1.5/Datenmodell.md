@@ -147,7 +147,7 @@ Nur bei tatsächlicher Wertänderung setzen, serverseitig und in derselben Trans
 | status | Enum | `Geplant`, `Umsetzung`, `Abschluss`, `Verworfen` |
 | startdatum | DATE | Pflicht |
 | faelligkeitsdatum | DATE | Pflicht, **muss nach dem Startdatum liegen** |
-| budget_chf | INTEGER | Pflicht, ganze Zahl |
+| budget_chf | INTEGER, nullable | optional, ganze Zahl |
 | verantwortlich_id | FK kontakt | optional |
 | bemerkungen | Text | Feld «Bemerkungen / aktueller Stand» |
 
@@ -243,7 +243,7 @@ Beim Abschluss wird der Entwurf in `nachfuehrung` und die Stand-Tabellen überno
 ## 6. Wichtige Einschränkungen (Constraints)
 
 - `planung_gemeinde`: eindeutig (gemeinde_id, typ).
-- `massnahme`: `faelligkeitsdatum > startdatum`. Budget ≥ 0 und ganzzahlig.
+- `massnahme`: `faelligkeitsdatum > startdatum`. Budget (optional) ≥ 0 und ganzzahlig.
 - `foerdergesuch.gesuchs_nr`: eindeutig.
 - `kontakt`: eindeutig (vorname, nachname, organisation).
 - `kontakt` darf nicht gelöscht werden, solange er in `planung`, `epa_beratung` oder `massnahme` referenziert wird. Der Zugriff (`benutzer_zugriff`) wird beim Löschen mit entfernt.
@@ -268,6 +268,7 @@ Beim Abschluss wird der Entwurf in `nachfuehrung` und die Stand-Tabellen überno
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-12-07 | `massnahme.budget_chf` ist optional (nullable) statt Pflicht (Abschnitt 2, 6). |
 | 2026-12-03 | Nur Anzeige: Stand und «durchgeführt von» erscheinen neu im Akkordeon «Vergangene Nachführungen» statt in «Bisherige Nachführungen» (keine Datenänderung). |
 | 2026-11-30 | `massnahme_geometrie` auch in der Nachführung editierbar; veralteten Tabellenrest (1:0..1) entfernt (Abschnitt 2). |
 | 2026-11-30 | Einschränkung Sichtbarkeit gilt auch für `massnahme_geometrie`, nicht für kantonale Fachlayer (Abschnitt 6). |
