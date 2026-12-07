@@ -5056,8 +5056,10 @@ function karteZoomAufZugriff() {
   const bounds = layers.length ? L.featureGroup(layers).getBounds() : gemeindeLayer.getBounds();
     const alle = layers.length >= GEMEINDEGRENZEN_LUZERN.features.length || !layers.length;
   // Ganzer Kanton (Übersicht): so nah wie möglich, kaum Rand. Ausschnitte einzelner Gemeinden/Regionen: etwas Umgebung.
-  if (alle) map.fitBounds(gemeindeLayer.getBounds(), { padding: [0, 0], animate: true });
-  else map.fitBounds(bounds, { padding: [24, 24], animate: true });   // gleicher Massstab wie beim Zoom auf Planung/Massnahme
+  // Beim Laden ohne Animation: sonst verwirft Leaflet den zweiten Zoom, solange der erste noch läuft (Kanton wäre abgeschnitten)
+  const animate = !!urlReady;
+  if (alle) map.fitBounds(gemeindeLayer.getBounds(), { paddingTopLeft: [0, 64], animate });   // oben Platz für den zugeklappten Karteninhalt
+  else map.fitBounds(bounds, { padding: [24, 24], animate });   // gleicher Massstab wie beim Zoom auf Planung/Massnahme
 }
 var karteHatteAuswahl = false;
 var karteMassnahmenLayer = null;
@@ -5888,7 +5890,7 @@ function syncUiToState() {
   $sidePanel.style.width = state.layoutMode === 'split' ? `${panelWidth}px` : '';
   setTimeout(() => map.invalidateSize(), 0);
 }
-let urlReady = false;   // erst nach dem Laden aller Daten (initApp) in die URL schreiben
+var urlReady = false;   // erst nach dem Laden aller Daten (initApp) in die URL schreiben
 function pushUrlState() {
   if (!urlReady) return;   // auch bei noch nicht angewendeter Kartenansicht (z. B. Datenansicht ohne Karte): karteHashParams behält sie in der URL
   const h = stateToHash();
