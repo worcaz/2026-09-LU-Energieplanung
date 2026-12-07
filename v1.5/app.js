@@ -1759,7 +1759,13 @@ function renderPlanungDetail() {
 /* ---------------------- NACHFÜHRUNG-TAB (Angaben und Massnahmen überprüfen) ---------------------- */
 /* ---------------------- CSV-IMPORT DER MASSNAHMEN (Nachführung, aus v2 übernommen) ---------------------- */
 const IMPORT_ALT_AKTIONEN = [['bleibt', 'Unverändert lassen'], ['Abschluss', 'Als abgeschlossen markieren'], ['Verworfen', 'Verworfen']];
-const IMPORT_SPALTEN = ['ES-Nr.', 'Massnahme', 'Beschreibung', 'Status', 'Bemerkung'];
+// Ein CSV-Format für Export und Import: [Feld, Spaltentitel, weitere beim Import erkannte Titel]
+const CSV_SPALTEN = [
+  ['id', 'ID'], ['esNr', 'ES-Nr.'], ['name', 'Massnahme', 'Name'], ['beschreibung', 'Beschreibung'], ['ausEpa', 'Massnahme aus EPA'],
+  ['handlungsfeld', 'Handlungsfeld'], ['aktivitaetsbereich', 'Aktivitätsbereich'], ['prioritaet', 'Priorität'], ['prozessstatus', 'Status', 'Prozessstatus'],
+  ['startdatum', 'Startdatum'], ['faelligkeitsdatum', 'Fälligkeitsdatum', 'Fälligkeit'], ['umsetzungszeitraum', 'Umsetzungszeitraum'],
+  ['budget', 'Budget', 'Budget in CHF'], ['verantwortlichkeit', 'Verantwortlichkeit'], ['bemerkungen', 'Bemerkung', 'Bemerkungen']
+];
 const IMPORT_STATUS_ALIAS = { 'geplant': 'Geplant', 'umsetzung': 'Umsetzung', 'in umsetzung': 'Umsetzung', 'abschluss': 'Abschluss', 'abgeschlossen': 'Abschluss', 'erledigt': 'Abschluss', 'verworfen': 'Verworfen' };
 
 function parseCsv(text) {
@@ -1781,28 +1787,60 @@ function parseCsv(text) {
   return rows.filter(r => r.some(v => v.trim() !== ''));
 }
 
-function csvZuMassnahmen(rows) {
-  const key = h => { const n = h.trim().toLowerCase().replace(/[^a-zäöü]/g, ''); return { esnr: 'esNr', massnahme: 'name', name: 'name', beschreibung: 'beschreibung', status: 'status', bemerkung: 'bemerkung' }[n]; };
-  const cols = rows[0].map(key);
+// Liest die Zeilen ein. Ungültige Werte werden nicht übernommen und je Zeile unter «hinweise» gemeldet.
+function csvZuMassnahmen(p, rows) {
+  const norm = h => h.trim().toLowerCase().replace(/[^a-zäöü]/g, '');
+  const cols = rows[0].map(h => { const c = CSV_SPALTEN.find(([, ...titel]) => titel.some(t => norm(t) === norm(h))); return c && c[0]; });
   if (!cols.includes('name')) return null;
+  const personen = [...contacts.map(formatContactLabel), ...p.massnahmen.map(m => m.verantwortlichkeit)];
+  const ausListe = liste => v => liste.find(x => x.toLowerCase() === v.toLowerCase());
+  const datum = v => { const d = parseCHDate(v); return d && formatDate(d); };
+  const pruefer = {
+    ausEpa: ausListe(['Ja', 'Nein']), handlungsfeld: ausListe(HANDLUNGSFELDER), aktivitaetsbereich: ausListe(AKTIVITAETSBEREICHE),
+    prioritaet: ausListe(PRIORITAETEN), prozessstatus: v => IMPORT_STATUS_ALIAS[v.toLowerCase()],
+    startdatum: datum, faelligkeitsdatum: datum, verantwortlichkeit: ausListe(personen),
+    budget: v => { const z = v.replace(/CHF|['’\s]/gi, ''); return /^\d+$/.test(z) && formatChf(Number(z)); }
+  };
   return rows.slice(1).map(r => {
-    const o = { esNr: '', name: '', beschreibung: '', status: '', bemerkung: '' };
-    cols.forEach((k, i) => { if (k) o[k] = (r[i] || '').trim(); });
-    o.status = IMPORT_STATUS_ALIAS[o.status.toLowerCase()] || '';
+    const o = { hinweise: [] };
+    CSV_SPALTEN.forEach(([k]) => { o[k] = ''; });
+    cols.forEach((k, i) => {
+      let v = (r[i] || '').replace(/\r\n/g, '\n').trim();
+      if (!k || !v || v === '-' || k === 'umsetzungszeitraum') return;   // Zeitraum wird immer berechnet
+      if (pruefer[k]) {
+        const ok = pruefer[k](v);
+        if (!ok) { o.hinweise.push(`${CSV_SPALTEN.find(c => c[0] === k)[1]} «${v}» ungültig`); return; }
+        v = ok;
+      }
+      o[k] = v;
+    });
+    if (o.startdatum && o.faelligkeitsdatum && parseCHDate(o.faelligkeitsdatum) <= parseCHDate(o.startdatum)) {
+      o.hinweise.push('Fälligkeitsdatum liegt nicht nach dem Startdatum, beide Daten ungültig');
+      o.startdatum = o.faelligkeitsdatum = '';
+    }
     return o;
   }).filter(o => o.name);
+}
+
+// Felder, die sich durch die Zeile tatsächlich ändern (leere Zellen ändern nichts)
+function importAenderungen(m, r) {
+  const neu = {};
+  CSV_SPALTEN.forEach(([k]) => {
+    if (k !== 'id' && k !== 'umsetzungszeitraum' && r[k] && r[k] !== String(m[k] || '').replace(/\r\n/g, '\n').trim()) neu[k] = r[k];
+  });
+  return neu;
 }
 
 const importOffen = m => !massnahmeBeendet(m);
 
 function importVorschlag(p, r) {
   const n = s => (s || '').trim().toLowerCase();
-  const m = (r.esNr && p.massnahmen.find(x => n(x.esNr) === n(r.esNr))) || p.massnahmen.find(x => n(x.name) === n(r.name));
+  const m = (r.id && p.massnahmen.find(x => n(x.id) === n(r.id))) || (r.esNr && p.massnahmen.find(x => n(x.esNr) === n(r.esNr))) || p.massnahmen.find(x => n(x.name) === n(r.name));
   return m ? m.id : '';
 }
 
 function importStarten(p, rows, datei) {
-  state.import = { step: 2, datei, rows, auto: rows.map(r => importVorschlag(p, r)), ziel: [], alt: {}, fehler: '' };
+  state.import = { step: 2, datei, rows, auto: rows.map(r => importVorschlag(p, r)).map((id, i, alle) => alle.indexOf(id) === i ? id : ''), ziel: [], alt: {}, fehler: '' };
   state.import.ziel = state.import.auto.map(id => id || 'neu');
 }
 
@@ -1849,8 +1887,8 @@ function renderImportDialog() {
       </div>
       ${imp.fehler ? `<div class="modal-msg">${escapeHtml(imp.fehler)}</div>` : ''}
       <h4 class="imp-section">Erwartete Spalten</h4>
-      <p>${IMPORT_SPALTEN.map(c => `<code>${escapeHtml(c)}</code>`).join(' ')}</p>
-      <p class="muted">Trennzeichen Semikolon oder Komma, Kopfzeile erforderlich. Pflichtspalte ist «Massnahme». Status: Geplant, Umsetzung oder Abschluss. <button type="button" class="btn-link-inline" data-imp-action="template">Vorlage herunterladen</button></p>`;
+      <p>${CSV_SPALTEN.map(c => `<code>${escapeHtml(c[1])}</code>`).join(' ')}</p>
+      <p class="muted">Trennzeichen Semikolon oder Komma, Kopfzeile erforderlich. Pflichtspalte ist «Massnahme». Status: Geplant, Umsetzung, Abschluss oder Verworfen. Der Export hat dasselbe Format und kann nach dem Bearbeiten wieder importiert werden; der Umsetzungszeitraum wird berechnet. <button type="button" class="btn-link-inline" data-imp-action="template">Vorlage herunterladen</button></p>`;
     foot = `<span class="spacer"></span><button type="button" class="btn btn-outline" data-imp-action="close">Abbrechen</button>`;
   } else if (imp.step === 2) {
     const rest = importNichtErwaehnt(p);
@@ -1859,7 +1897,7 @@ function renderImportDialog() {
       <p class="muted">Entscheiden Sie pro Zeile, ob eine bestehende Massnahme aktualisiert, eine neue angelegt oder die Zeile ignoriert wird.</p>
       <ul class="imp-list">${imp.rows.map((r, i) => `<li class="imp-row">
         <div class="imp-main"><div class="imp-name">${escapeHtml(r.name)}${imp.auto[i] && imp.ziel[i] === imp.auto[i] ? '<span class="imp-badge">automatisch erkannt</span>' : ''}</div>
-          <div class="imp-meta">${[r.esNr && 'ES-Nr. ' + escapeHtml(r.esNr), r.status && escapeHtml(r.status)].filter(Boolean).join(' · ') || 'keine weiteren Angaben'}</div></div>
+          <div class="imp-meta">${[r.esNr && 'ES-Nr. ' + escapeHtml(r.esNr), r.status && escapeHtml(r.status)].filter(Boolean).join(' · ') || 'keine weiteren Angaben'}</div>${r.hinweise && r.hinweise.length ? `<div class="imp-meta nf-warn-text">Wird nicht übernommen: ${escapeHtml(r.hinweise.join('; '))}</div>` : ''}</div>
         <select data-imp-ziel="${i}" aria-label="Zuordnung für ${escapeAttr(r.name)}">${importZielOptionen(p, imp.ziel[i])}</select>
       </li>`).join('')}</ul>
       <h4 class="imp-section">2 · Bestehende Massnahmen, die nicht in der Datei vorkommen</h4>
@@ -1874,19 +1912,21 @@ function renderImportDialog() {
       <button type="button" class="btn btn-primary" data-imp-action="step" data-step="3">Weiter zur Zusammenfassung →</button>`;
   } else {
     const z = imp.ziel, rest = importNichtErwaehnt(p);
-    const nUeber = z.filter(v => v !== 'neu' && v !== 'skip').length, nNeu = z.filter(v => v === 'neu').length, nSkip = z.filter(v => v === 'skip').length;
+    const treffer = z.map((v, i) => { const m = p.massnahmen.find(x => x.id === v); return m && Object.keys(importAenderungen(m, imp.rows[i])).length > 0; });
+    const nUeber = treffer.filter(t => t === true).length, nGleich = treffer.filter(t => t === false).length, nNeu = z.filter(v => v === 'neu').length, nSkip = z.filter(v => v === 'skip').length;
     const altN = a => rest.filter(m => (imp.alt[m.id] || 'bleibt') === a).length;
     const zeile = (n, t) => `<li class="${n ? '' : 'zero'}"><strong>${n}</strong><span>${t}</span></li>`;
     body = `<p>Bitte prüfen Sie die Zusammenfassung, bevor Sie importieren.</p>
       <ul class="imp-summary">
         ${zeile(nUeber, 'bestehende Massnahmen werden aktualisiert')}
+        ${zeile(nGleich, 'bestehende Massnahmen sind unverändert')}
         ${zeile(nNeu, 'neue Massnahmen werden angelegt')}
         ${zeile(nSkip, 'Zeilen aus der Datei werden nicht importiert')}
         ${zeile(altN('Abschluss'), 'in der Datei nicht enthaltene Massnahmen werden als abgeschlossen markiert')}
         ${zeile(altN('Verworfen'), 'in der Datei nicht enthaltene Massnahmen werden auf «Verworfen» gesetzt')}
         ${zeile(altN('bleibt'), 'in der Datei nicht enthaltene Massnahmen bleiben unverändert')}
       </ul>
-      <p class="muted">Beim Aktualisieren werden Name, Beschreibung, Status und Bemerkung aus der Datei übernommen. Leere Felder in der Datei lassen den bisherigen Wert unverändert.</p>`;
+      <p class="muted">Beim Aktualisieren werden alle Angaben aus der Datei übernommen. Leere Felder in der Datei lassen den bisherigen Wert unverändert.</p>`;
     foot = `<button type="button" class="btn btn-outline" data-imp-action="step" data-step="2">Zurück</button><span class="spacer"></span>
       <button type="button" class="btn btn-primary" data-imp-action="run">Import durchführen</button>`;
   }
@@ -1906,26 +1946,29 @@ function importAusfuehren(p) {
   imp.rows.forEach((r, i) => {
     const z = imp.ziel[i];
     if (z === 'skip') return;
+    let m, werte;
     if (z === 'neu') {
-      const neuId = `M-${nextMassnahmeSeq++}`;
-      beruehre(neuId);
-      p.massnahmen.push({
-        id: neuId, esNr: r.esNr || '-', name: r.name, prozessstatus: r.status || 'Geplant', ausEpa: 'Nein',
-        beschreibung: r.beschreibung || '-', handlungsfeld: '-', aktivitaetsbereich: '-', prioritaet: '-', umsetzungszeitraum: '-',
-        startdatum: '-', faelligkeitsdatum: '-', budget: '-', verantwortlichkeit: '-', bemerkungen: r.bemerkung || '-'
-      });
+      m = {
+        id: `M-${nextMassnahmeSeq++}`, esNr: '-', name: '-', prozessstatus: 'Geplant', ausEpa: 'Nein',
+        beschreibung: '-', handlungsfeld: '-', aktivitaetsbereich: '-', prioritaet: '-', umsetzungszeitraum: '-',
+        startdatum: '-', faelligkeitsdatum: '-', budget: '-', verantwortlichkeit: '-', bemerkungen: '-'
+      };
+      werte = importAenderungen(m, r);
+      p.massnahmen.push(m);
       neu++;
-      return;
+    } else {
+      m = p.massnahmen.find(x => x.id === z);
+      if (!m) return;
+      werte = importAenderungen(m, r);
+      if (!Object.keys(werte).length) return;   // unveränderte Zeile: Prüfstand bleibt
+      ueber++;
     }
-    const m = p.massnahmen.find(x => x.id === z);
-    if (!m) return;
-    if (r.esNr) m.esNr = r.esNr;
-    if (r.name) m.name = r.name;
-    if (r.beschreibung) m.beschreibung = r.beschreibung;
-    if (r.status) m.prozessstatus = r.status;
-    if (r.bemerkung) m.bemerkungen = r.bemerkung;
+    Object.assign(m, werte);
+    if (werte.startdatum || werte.faelligkeitsdatum) {
+      const sd = parseCHDate(m.startdatum), dd = parseCHDate(m.faelligkeitsdatum);
+      if (sd && dd) m.umsetzungszeitraum = umsetzungszeitraumFor(sd, dd);
+    }
     beruehre(m.id);
-    ueber++;
   });
   importNichtErwaehnt(p).forEach(m => {
     const a = imp.alt[m.id] || 'bleibt';
@@ -1958,12 +2001,7 @@ function openImportDialog() {
     else if (act === 'demo') { importStarten(p, importDemoZeilen(p), 'Beispieldatei_Massnahmen.csv'); renderImportDialog(); }
     else if (act === 'step') { state.import.step = Number(btn.dataset.step); renderImportDialog(); }
     else if (act === 'template') {
-      const csv = '﻿' + [IMPORT_SPALTEN.join(';'), '1.2.1;Beispiel-Massnahme;Kurze Beschreibung;Umsetzung;Aktueller Stand'].join('\r\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = 'Vorlage_Massnahmen.csv';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      csvHerunterladen('Vorlage_Massnahmen.csv', [{ esNr: '1.2.1', name: 'Beispiel-Massnahme', beschreibung: 'Kurze Beschreibung', prozessstatus: 'Umsetzung', bemerkungen: 'Aktueller Stand' }]);
     } else if (act === 'run') {
       const r = importAusfuehren(p);
       close();
@@ -1977,9 +2015,11 @@ function openImportDialog() {
     if (t.matches('input[type=file][data-import-file]')) {
       const f = t.files[0];
       if (!f) return;
-      f.text().then(txt => {
+      f.arrayBuffer().then(buf => {
+        let txt;
+        try { txt = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (err) { txt = new TextDecoder('windows-1252').decode(buf); }
         const rows = parseCsv(txt);
-        const items = rows.length ? csvZuMassnahmen(rows) : null;
+        const items = rows.length ? csvZuMassnahmen(p, rows) : null;
         if (!items || !items.length) { state.import.fehler = 'Die Datei konnte nicht gelesen werden: Es braucht eine Kopfzeile mit der Spalte «Massnahme» und mindestens eine Zeile.'; renderImportDialog(); return; }
         importStarten(p, items, f.name);
         renderImportDialog();
@@ -2377,6 +2417,8 @@ function renderNachfuehrungPruefKarte(p, m, liste) {
     '</div><div class="nfp-aktion">' + verwerfen + aktion + '</div></div></div>';
 }
 
+const NF_EXPORT_KNOPF = '<button type="button" class="btn btn-outline btn-sm" id="btn-nf-export" title="Alle Massnahmen als CSV herunterladen (auch abgeschlossene und verworfene)">CSV exportieren</button>';
+
 function renderNachfuehrungMassnahmenPruefung(p) {
   const nf = nfState(p), zp = nfZuPruefen(p), a = nfAenderungen(p), alle = !!state.nfAlle;
   const liste = nfListe(p), selId = nfPruefAuswahl(p), sel = selId ? p.massnahmen.find(m => m.id === selId) : null;
@@ -2389,7 +2431,7 @@ function renderNachfuehrungMassnahmenPruefung(p) {
   const tools = '<span class="nf-pk-tools">' +
     (abgeschl > 0 ? '<button type="button" class="btn-link" id="btn-nf-toggle-alle">' + (alle ? 'Nur zu prüfende anzeigen' : 'Alle ' + p.massnahmen.length + ' anzeigen (' + abgeschl + ' beendet)') + '</button>' : '') +
     '<button type="button" class="btn btn-primary btn-sm btn-with-icon" id="btn-nf-neu" title="Neue Massnahme erfassen, ohne die Nachführung zu verlassen"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg><span>Neue Massnahme</span></button>' +
-    '<button type="button" class="btn btn-outline btn-sm btn-with-icon" id="btn-nf-import" title="Bestehende Massnahmen werden aktualisiert, neue ergänzt. Betroffene Massnahmen müssen danach trotzdem geprüft und bestätigt werden."><svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></svg><span>CSV importieren</span></button></span>';
+    '<button type="button" class="btn btn-outline btn-sm btn-with-icon" id="btn-nf-import" title="Bestehende Massnahmen werden aktualisiert, neue ergänzt. Betroffene Massnahmen müssen danach trotzdem geprüft und bestätigt werden."><svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></svg><span>CSV importieren</span></button>' + NF_EXPORT_KNOPF + '</span>';
   if (!p.massnahmen.length) return '<div class="nf-pk-kopf">' + tools + '</div><div class="empty-state">Keine Massnahmen vorhanden.</div>';
   if (!liste.length) return '<div class="nf-pk-kopf">' + badge + tools + '</div><div class="empty-state">Alle Massnahmen sind abgeschlossen und unverändert, nichts zu prüfen.</div>';
   return '<div class="nf-pk-kopf">' + badge + tools + '</div>' +
@@ -2470,7 +2512,7 @@ function renderNachfuehrungUebersicht(p) {
       const auf = !!(state.nfDetails && state.nfDetails[m.id]);
       return '<tr class="nf-ov-row' + (m.id === state.massnahmeId ? ' active' : '') + '" data-nf-ov-open="' + escapeAttr(m.id) + '"><td>' + escapeHtml(m.id) + '</td><td class="md-row-name">' + escapeHtml(m.name) + '</td><td>' + escapeHtml(m.prozessstatus) + '</td><td>' + escapeHtml(val(m.faelligkeitsdatum)) + '</td><td class="nf-go"><span aria-hidden="true">' + (auf ? '▾' : '›') + '</span></td></tr>' + (auf ? renderNachfuehrungMassnahmeLesen(m) : '');
     }).join('');
-    detail = '<div class="nf-ov-kopf"><span class="nf-ov-kopf-titel">' + (alle ? 'Alle Massnahmen' : 'Offene Massnahmen') + ' (' + liste.length + ')</span>' + (nAbg > 0 ? '<button type="button" class="btn-link" id="btn-nf-ov-alle">' + (alle ? 'Nur offene anzeigen' : 'Alle ' + p.massnahmen.length + ' anzeigen (' + nAbg + ' beendet)') + '</button>' : '') + '</div>' +
+    detail = '<div class="nf-ov-kopf"><span class="nf-ov-kopf-titel">' + (alle ? 'Alle Massnahmen' : 'Offene Massnahmen') + ' (' + liste.length + ')</span><span class="nf-pk-tools">' + (nAbg > 0 ? '<button type="button" class="btn-link" id="btn-nf-ov-alle">' + (alle ? 'Nur offene anzeigen' : 'Alle ' + p.massnahmen.length + ' anzeigen (' + nAbg + ' beendet)') + '</button>' : '') + NF_EXPORT_KNOPF + '</span></div>' +
       (liste.length ? '<div class="table-scroll"><table class="data-table massnahmen-table nf-table nf-ov-table"><thead><tr><th>ID</th><th>Name</th><th>Prozessstatus</th><th>Fälligkeit</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<div class="empty-state">' + (p.massnahmen.length ? 'Alle Massnahmen sind abgeschlossen.' : 'Keine Massnahmen vorhanden.') + '</div>');
   }
@@ -2642,6 +2684,8 @@ function bindPlanungNachfuehrungTab(p) {
   }));
   const imp = document.getElementById('btn-nf-import');
   if (imp) imp.addEventListener('click', openImportDialog);
+  const exp = document.getElementById('btn-nf-export');
+  if (exp) exp.addEventListener('click', () => exportMassnahmenCsv(p));
   const vz = document.getElementById('btn-nf-vorzeitig');
   if (vz) vz.addEventListener('click', () => { state.nfVorzeitigId = p.id; rerender(); });
   const vzEnde = document.getElementById('btn-nf-vorzeitig-ende');
@@ -3090,7 +3134,7 @@ function renderPlanungKontrolleFormContent(p) {
   return `
     <h3 class="subheading" style="margin-top:0;">Gesuch (intern)</h3>
     <div class="form-field"><label>Gesuchseingang</label><input type="text" id="f-eb-gesuchseingang" placeholder="dd.MM.yyyy" value="${escapeAttr(fixDash(eb.gesuchseingang))}"></div>
-    <div class="form-field"><label>Gesuchs-Nr.</label><input type="number" id="f-eb-gesuchsnr" value="${eb.gesuchsNr && eb.gesuchsNr !== '-' ? eb.gesuchsNr : vorschlagGesuchsNr(p)}"></div>
+    <div class="form-field"><label>Gesuchs-Nr.</label><input type="number" id="f-eb-gesuchsnr" placeholder="Vorschlag nach Erfassen des Gesuchseingangs" value="${eb.gesuchsNr && eb.gesuchsNr !== '-' ? eb.gesuchsNr : (fixDash(eb.gesuchseingang) ? vorschlagGesuchsNr(p) : '')}"></div>
     <div class="form-field"><label>Auszahlungsbetrag CHF</label><input type="text" id="f-eb-auszahlungsbetrag" data-chf inputmode="numeric" value="${formatChfAmount(eb.auszahlungsbetrag)}"></div>
     <div class="form-field"><label>Kommentar</label>
       <textarea id="f-eb-kommentar" placeholder="Interner Kommentar...">${escapeHtml(eb.kommentar !== '-' ? eb.kommentar : '')}</textarea></div>
@@ -3117,6 +3161,17 @@ function bindPlanungKontrolleTab(p) {
 
 function bindPlanungKontrolleForm(p) {
   const eb = p.epaBeratung;
+  // Gesuchs-Nr. erst vorschlagen, wenn ein Gesuchseingang erfasst wird; eine von Hand eingegebene Nr. bleibt stehen
+  const eingangFeld = document.getElementById('f-eb-gesuchseingang');
+  const nrFeld = document.getElementById('f-eb-gesuchsnr');
+  const nrVorschlagen = () => {
+    if (eb.gesuchsNr && eb.gesuchsNr !== '-') return;
+    const vorschlag = vorschlagGesuchsNr(p);
+    if (nrFeld.value && nrFeld.value !== vorschlag) return;
+    nrFeld.value = eingangFeld.value.trim() ? vorschlag : '';
+  };
+  eingangFeld.addEventListener('input', nrVorschlagen);
+  eingangFeld.addEventListener('change', nrVorschlagen);
   document.getElementById('btn-cancel-kontrolle').addEventListener('click', () => {
     state.planungKontrolleMode = 'view';
     renderPlanungDetail();
@@ -3351,16 +3406,19 @@ function getFilteredMassnahmen(p) {
   return list;
 }
 
-function exportMassnahmenCsv(p) {
-  const headers = ['ID', 'ES-Nr.', 'Name', 'Prozessstatus', 'Handlungsfeld', 'Aktivitätsbereich', 'Priorität', 'Startdatum', 'Fälligkeitsdatum', 'Budget'];
-  const rows = p.massnahmen.map(m => [m.id, m.esNr, m.name, m.prozessstatus, m.handlungsfeld, m.aktivitaetsbereich, m.prioritaet, m.startdatum, m.faelligkeitsdatum, m.budget]);
-  const csv = [headers, ...rows].map(r => r.map(c => `"${String(val(c)).replace(/"/g, '""')}"`).join(';')).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
+function csvHerunterladen(dateiname, massnahmen) {
+  const zelle = v => `"${String(v === undefined || v === null || v === '-' ? '' : v).replace(/"/g, '""')}"`;
+  const zeilen = [CSV_SPALTEN.map(c => c[1]), ...massnahmen.map(m => CSV_SPALTEN.map(([k]) => m[k]))];
+  const csv = '\uFEFF' + zeilen.map(r => r.map(zelle).join(';')).join('\r\n');   // BOM, damit Excel die Umlaute erkennt
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
   const a = document.createElement('a');
-  a.href = url; a.download = `Massnahmen_${p.id}.csv`;
+  a.href = url; a.download = dateiname;
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+function exportMassnahmenCsv(p) {
+  csvHerunterladen(`Massnahmen_${p.id}.csv`, p.massnahmen);
   toast('CSV wurde exportiert.');
 }
 

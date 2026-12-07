@@ -90,7 +90,7 @@ Schlägt die Pflichtfeldprüfung einer Aktion fehl, öffnet sich der Tab mit dem
 ### 2.6 Gesuch und Kontrolle
 - Kontoinformationen: Kontoinhaber/in, Adresse, IBAN (Pflicht, siehe 2.3), Bankname (optional). Das Konto lautet immer auf die Gemeinde.
 - **Förderabschlussformular** (druckbar/PDF): erst verfügbar, wenn Kontoinhaber/in, Adresse und IBAN erfasst sind. Es muss von Berater/in und Gemeinderat unterschrieben werden. Ein Textfeld «Förderabschlussformular» (Stand des Formulars) in der EPA Beratung gibt es nicht mehr.
-- **Gesuchs-Nr.**: Beim Erfassen des Gesuchseingangs wird eine eindeutige Nr. vorgeschlagen: `<Jahr><Nr der EP>` (z. B. EP-712 → 2026712). Ist sie bereits vergeben, wird eine Ziffer angehängt (`…2`, `…3`).
+- **Gesuchs-Nr.**: Beim Erfassen des Gesuchseingangs wird eine eindeutige Nr. vorgeschlagen: `<Jahr><Nr der EP>` (z. B. EP-712 → 2026712). Ist sie bereits vergeben, wird eine Ziffer angehängt (`…2`, `…3`). Ohne Gesuchseingang bleibt das Feld auch im Bearbeitungsmodus leer. Eine vorgeschlagene Nr. gilt erst nach dem Speichern; vorher zeigt die Ansicht «-».
 - Tab **Kontrolle** liegt als Zwischenschritt **4.1** zwischen Gesuch (4) und Nachführung (5) und ist nur für Admin sichtbar. Er gehört nicht zum Prozessablauf (kein Weiter-Button, keine Aktion). Inhalt: Gesuchseingang, Gesuchs-Nr., Auszahlungsbetrag in CHF und interner Kommentar, nur für **Admin** sichtbar und bearbeitbar. Beim Wechsel auf eine andere Rolle fällt die Ansicht auf Personen zurück.
 - **Hinweis / Lücke:** Gesuchseingang im Kontrolle-Tab ist ein freies Textfeld ohne Datumsprüfung. Die Gesuchs-Nr. wird nicht auf Eindeutigkeit geprüft, wenn sie von Hand geändert wird.
 
@@ -147,7 +147,7 @@ Wird immer aus Start- und Fälligkeitsdatum berechnet, nie von Hand gepflegt:
 - verschiedene Jahre → `2025–2028` (Halbgeviertstrich `–`, Startjahr bis Fälligkeitsjahr)
 
 Er wird beim Speichern neu berechnet. Im Formular aktualisiert er sich live.
-**Hinweis / Lücke:** Die Massenbearbeitung (3.6) und der CSV-Import erlauben, den Umsetzungszeitraum direkt zu setzen. Das widerspricht dieser Regel und gehört in der Umsetzung unterbunden.
+**Hinweis / Lücke:** Die Massenbearbeitung (3.6) erlaubt, den Umsetzungszeitraum direkt zu setzen. Das widerspricht dieser Regel und gehört in der Umsetzung unterbunden.
 
 ### 3.4 Budget
 - Das Budget ist **kein Pflichtfeld** (seit 2026-12-07). Ein leeres Budget wird als «-» gespeichert und als «Noch nicht erfasst» angezeigt. Es gilt in der Nachführung nicht als fehlende Pflichtangabe. Massnahmen ohne Budget erscheinen nicht im Reporting «hohes Budget».
@@ -175,7 +175,9 @@ Eine einzelne Massnahme wird nach Bestätigung gelöscht. Es gibt keine Abhängi
 Fährt man in der Massnahmenliste über eine Massnahme, wird sie auf der Karte hervorgehoben (dickerer, dunkler Rand bzw. grösserer Punkt). Es gibt dabei **keine Auswahl und keinen Zoom**. Liegt die Massnahme ausserhalb des sichtbaren Ausschnitts, wird die Karte nur verschoben (mit kurzer Verzögerung). Umgekehrt hebt ein Hover über eine Massnahme auf der Karte die Zeile in der Liste hervor. Erst ein **Klick** wählt die Massnahme aus und zoomt auf ihre Gemeinde.
 
 ### 3.8 CSV-Export
-Export der Liste: ID, ES-Nr., Name, Prozessstatus, Handlungsfeld, Aktivitätsbereich, Priorität, Startdatum, Fälligkeitsdatum, Budget. Trennzeichen `;`, UTF-8.
+Exportiert werden **alle Massnahmen** der Planung (auch abgeschlossene und verworfene, unabhängig von Suche und Filter). Spalten: ID, ES-Nr., Massnahme, Beschreibung, Massnahme aus EPA, Handlungsfeld, Aktivitätsbereich, Priorität, Status, Startdatum, Fälligkeitsdatum, Umsetzungszeitraum, Budget, Verantwortlichkeit, Bemerkung. Trennzeichen `;`, UTF-8 mit BOM, leere Werte als leere Zelle. Die Datei kann bearbeitet und wieder importiert werden (4.5). Die geografische Markierung ist nicht enthalten.
+
+Der Export ist im Tab Massnahmen und im Tab Nachführung möglich («CSV exportieren» im Bereich Massnahmen, bei aktiver Nachführung wie auch in der Übersicht).
 
 ---
 
@@ -291,16 +293,19 @@ Beim Abschluss wird ein Protokolleintrag geschrieben: Datum, Benutzer, Anzahl Ma
 ### 4.5 CSV-Import der Massnahmen
 Dreistufig: **Datei → Zuordnung → Zusammenfassung**.
 
-- Spalten: ES-Nr., Massnahme (Pflicht), Beschreibung, Status, Bemerkung. Trennzeichen `;` oder `,` (automatisch erkannt). Zeilen ohne Massnahmenname werden ignoriert.
-- Statuswerte: `geplant`, `umsetzung`/`in umsetzung`, `abschluss`/`abgeschlossen`/`erledigt` (Gross-/Kleinschreibung egal), sonst leer.
-- **Automatische Zuordnung** zu einer bestehenden Massnahme: zuerst über die ES-Nr., sonst über den Namen (ohne Gross-/Kleinschreibung). Jede Zeile kann manuell neu zugeordnet werden (in der Auswahl stehen zuerst die offenen Massnahmen, abgeschlossene und verworfene getrennt am Ende und mit Markierung «✓ Abgeschlossen» bzw. «✕ Verworfen»): *Neue Massnahme anlegen*, *Nicht importieren* oder *Bestehende Massnahme aktualisieren*.
-- **Aktualisieren:** Name, ES-Nr., Beschreibung, Status und Bemerkung werden aus der Datei übernommen. **Leere Felder in der Datei lassen den bisherigen Wert unverändert.**
-- **Neue Massnahmen** erhalten Status Geplant (oder den Status aus der Datei), «Massnahme aus EPA» = Nein, alle übrigen Felder leer (`-`).
+- Gleiches Format wie der Export (3.8): ID, ES-Nr., Massnahme, Beschreibung, Massnahme aus EPA, Handlungsfeld, Aktivitätsbereich, Priorität, Status, Startdatum, Fälligkeitsdatum, Umsetzungszeitraum, Budget, Verantwortlichkeit, Bemerkung. Pflicht ist nur «Massnahme», alle anderen Spalten können fehlen. Als Titel gelten auch «Name», «Prozessstatus», «Fälligkeit», «Budget in CHF», «Bemerkungen». Trennzeichen `;` oder `,` (automatisch erkannt), Zeichensatz UTF-8 oder Windows-1252 (Excel). Zeilen ohne Massnahmenname werden ignoriert.
+- Die Spalte «Umsetzungszeitraum» wird nicht eingelesen. Er wird aus Start und Fälligkeit berechnet, sobald sich eines der Daten ändert und beide vorhanden sind.
+- Statuswerte: `geplant`, `umsetzung`/`in umsetzung`, `abschluss`/`abgeschlossen`/`erledigt`, `verworfen` (Gross-/Kleinschreibung egal).
+- **Prüfung der Werte:** Massnahme aus EPA (Ja/Nein), Handlungsfeld, Aktivitätsbereich, Priorität und Status müssen aus der jeweiligen Liste stammen; Daten im Format dd.MM.yyyy; Fälligkeit nach dem Start (wenn beide in der Zeile stehen); Budget als ganze Zahl (optional mit «CHF» und Tausenderzeichen); Verantwortlichkeit muss einem Kontakt (Anzeigename) oder einem bereits bei den Massnahmen der Planung eingetragenen Wert entsprechen. Ungültige Werte werden **nicht übernommen**, der Rest der Zeile schon. Die Zuordnung zeigt pro Zeile «Wird nicht übernommen: …». ES-Nr., Name, Beschreibung und Bemerkung werden nicht geprüft.
+- **Automatische Zuordnung** zu einer bestehenden Massnahme: zuerst über die ID, dann über die ES-Nr., sonst über den Namen (ohne Gross-/Kleinschreibung). Trifft dies für mehrere Zeilen dieselbe Massnahme, wird nur die erste zugeordnet, die weiteren sind als neue Massnahme vorbelegt. Jede Zeile kann manuell neu zugeordnet werden (in der Auswahl stehen zuerst die offenen Massnahmen, abgeschlossene und verworfene getrennt am Ende und mit Markierung «✓ Abgeschlossen» bzw. «✕ Verworfen»): *Neue Massnahme anlegen*, *Nicht importieren* oder *Bestehende Massnahme aktualisieren*.
+- **Aktualisieren:** Alle Angaben aus der Datei werden übernommen, die ID der bestehenden Massnahme bleibt. **Leere Felder in der Datei lassen den bisherigen Wert unverändert** (ein Wert kann per Import also nicht gelöscht werden). Zeilen ohne Abweichung gelten als unverändert.
+- **Neue Massnahmen** erhalten eine neue ID und die Angaben aus der Datei. Ohne Angabe gilt: Status Geplant, «Massnahme aus EPA» = Nein, alle übrigen Felder leer (`-`).
 - **Nicht in der Datei enthaltene, noch nicht abgeschlossene Massnahmen** bekommen eine Aktion pro Massnahme:
   - *Unverändert lassen* (Standard),
   - *Als abgeschlossen markieren* (Status Abschluss),
   - *Verworfen* (der Status wird auf «Verworfen» gesetzt, die Massnahme bleibt erhalten).
-- Jede importierte oder geänderte Massnahme gilt in der Nachführung als **zu prüfen** und muss in der Prüfkarte bestätigt werden (neue Massnahmen sind unvollständig und müssen dabei ergänzt werden).
+- Jede neu angelegte oder tatsächlich geänderte Massnahme gilt in der Nachführung als **zu prüfen** und muss in der Prüfkarte bestätigt werden (fehlende Pflichtangaben sind dabei zu ergänzen). Unveränderte Zeilen lassen den Prüfstand stehen.
+- In der Nachführung ist der Import nur bei aktiver Nachführung möglich (4.3), der Export jederzeit nach Abschluss der Beratung.
 
 ---
 
@@ -362,7 +367,7 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 ---
 
 ## 9. Offene Punkte / bekannte Lücken (Zusammenfassung)
-1. Massenbearbeitung und CSV-Import können den berechneten Umsetzungszeitraum umgehen (3.3).
+1. Die Massenbearbeitung kann den berechneten Umsetzungszeitraum umgehen (3.3).
 3. Fachlogik der Nachführungsfrist bei Verspätung bestätigen (4.2).
 4. Keine Abhängigkeitsprüfungen beim Löschen von EP und Massnahmen (2.5, 3.7). Beim Löschen von Kontakten gibt es sie (5).
 5. Keine Format-/Eindeutigkeitsprüfung bei E-Mail (Kontakte) und Gesuchs-Nr. von Hand (2.6, 5).
@@ -378,6 +383,8 @@ Eine Person kann **mehrere Rollen gleichzeitig** haben (z. B. Admin + Gemeinde o
 ## Änderungsverlauf
 | Datum | Änderung |
 |---|---|
+| 2026-12-07 | CSV: ein gemeinsames Format mit allen Feldern für Export und Import, Export auch in der Nachführung, Werteprüfung beim Import, Zuordnung über ID, unveränderte Zeilen bleiben unberührt (Abschnitte 3.3, 3.8, 4.5, 9). |
+| 2026-12-07 | Fehler behoben: Die Gesuchs-Nr. wird im Tab Kontrolle erst vorgeschlagen, wenn ein Gesuchseingang erfasst ist (Abschnitt 2.6). |
 | 2026-12-07 | Massnahme: Budget ist kein Pflichtfeld mehr (Formular, Prüfung in der Nachführung, Abschnitte 3.1, 3.4, 4.3). |
 | 2026-12-03 | Statuszeile der Nachführung ohne «zuletzt am …» (Datum steht im Akkordeon) (Abschnitt 4.3). |
 | 2026-12-03 | Abschnitt «Verlauf anzeigen» im Tab Nachführung ganz entfernt (Zeitstrahl), Nachführungen nur noch im Akkordeon (Abschnitte 4.2a, 4.3). |
